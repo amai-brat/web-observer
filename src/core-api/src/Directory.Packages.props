@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransititvePinningEnabled>true</CentralPackageTransititvePinningEnabled>
+    <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
+    <MicrosoftPackageVersion>11.0.*</MicrosoftPackageVersion>
+  </PropertyGroup>
+  <ImportGroup>
+    <!-- Microsoft -->
+
+    <!-- Other -->
+
+  </ImportGroup>
+</Project>
