@@ -1,9 +1,12 @@
 ﻿using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
-using WebObserver.CoreApi.Feature.Auth;
+using WebObserver.CoreApi.Feature.Auth.SignIn;
+using WebObserver.CoreApi.Feature.Auth.SignUp;
 using WebObserver.CoreApi.Feature.TrackedResources;
+using WebObserver.CoreApi.Feature.TrackedResources.Create;
+using WebObserver.CoreApi.Feature.TrackedResources.Get;
+using WebObserver.CoreApi.Feature.TrackedResources.Update;
 using Xunit;
 
 namespace WebObserver.CoreApi.Tests.Integration;

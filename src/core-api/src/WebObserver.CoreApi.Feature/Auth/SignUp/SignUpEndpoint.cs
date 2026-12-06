@@ -1,4 +1,3 @@
-﻿using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -8,51 +7,7 @@ using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Core.Entities;
 using WebObserver.CoreApi.Feature.Abstractions;
 
-namespace WebObserver.CoreApi.Feature.Auth;
-
-/// <summary>
-/// Запрос на регистрацию пользователя.
-/// </summary>
-public record SignUpRequest
-{
-    /// <summary>
-    /// Отображаемое имя пользователя.
-    /// </summary>
-    public required string Name { get; init; }
-
-    /// <summary>
-    /// Адрес электронной почты, используемый для входа.
-    /// </summary>
-    public required string Email { get; init; }
-
-    /// <summary>
-    /// Пароль в открытом виде.
-    /// </summary>
-    public required string Password { get; init; }
-}
-
-/// <summary>
-/// Валидатор запроса на регистрацию.
-/// </summary>
-public class SignUpRequestValidator : AbstractValidator<SignUpRequest>
-{
-    public SignUpRequestValidator()
-    {
-        RuleFor(x => x.Name)
-            .NotEmpty()
-            .MaximumLength(256);
-
-        RuleFor(x => x.Email)
-            .NotEmpty()
-            .EmailAddress()
-            .MaximumLength(320);
-
-        RuleFor(x => x.Password)
-            .NotEmpty()
-            .MinimumLength(8)
-            .MaximumLength(128);
-    }
-}
+namespace WebObserver.CoreApi.Feature.Auth.SignUp;
 
 /// <summary>
 /// Регистрация нового пользователя.
@@ -76,6 +31,14 @@ public class SignUpEndpoint : EndpointBase
             .WithDescription("Создаёт пользователя с указанными именем, email и паролем. Email должен быть уникальным.");
     }
 
+    /// <summary>
+    /// Создаёт пользователя с указанными данными.
+    /// </summary>
+    /// <param name="request">Данные для регистрации.</param>
+    /// <param name="dbContext">Контекст записи в базу данных.</param>
+    /// <param name="passwordHasher">Хешер паролей.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Результат операции: 204 при успехе, 409 при существующем email.</returns>
     private static async Task<IResult> HandleAsync(
         [FromBody] SignUpRequest request,
         [FromServices] IWriteDbContext dbContext,

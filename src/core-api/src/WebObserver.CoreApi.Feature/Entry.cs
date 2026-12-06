@@ -1,6 +1,5 @@
 using System.Reflection;
 using FluentValidation;
-using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
 using WebObserver.CoreApi.Feature.Abstractions;
 using WebObserver.CoreApi.Feature.OpenApi;
@@ -12,6 +11,8 @@ public static class Entry
     /// <summary>
     /// Регистрирует endpoint'ы, валидаторы и OpenAPI текущего слоя.
     /// </summary>
+    /// <param name="services">Коллекция сервисов.</param>
+    /// <returns>Коллекция сервисов.</returns>
     public static IServiceCollection AddFeatures(this IServiceCollection services)
     {
         Assembly assembly = typeof(Entry).Assembly;

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
@@ -7,7 +7,7 @@ using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Feature.Abstractions;
 using WebObserver.CoreApi.Core.Entities;
 
-namespace WebObserver.CoreApi.Feature.TrackedResources;
+namespace WebObserver.CoreApi.Feature.TrackedResources.Delete;
 
 /// <summary>
 /// Удаляет отслеживаемый ресурс (мягкое удаление).
@@ -27,6 +27,14 @@ public class DeleteTrackedResourceEndpoint : EndpointBase
             .WithDescription("Выполняет мягкое удаление отслеживаемого ресурса: помечает его как удалённый и фиксирует дату завершения отслеживания.");
     }
 
+    /// <summary>
+    /// Выполняет мягкое удаление отслеживаемого ресурса текущего пользователя.
+    /// </summary>
+    /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
+    /// <param name="dbContext">Контекст записи в базу данных.</param>
+    /// <param name="currentUser">Текущий пользователь.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Результат операции: 204 при успехе, 404 если ресурс не найден.</returns>
     private static async Task<IResult> HandleAsync(
         [FromRoute] Guid id,
         [FromServices] IWriteDbContext dbContext,

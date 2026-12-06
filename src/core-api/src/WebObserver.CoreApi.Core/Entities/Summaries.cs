@@ -16,8 +16,14 @@ public abstract class SnapshotSummary
 /// </summary>
 public class FileSnapshotSummary : SnapshotSummary
 {
+    /// <summary>
+    /// SHA-256 хэш содержимого файла.
+    /// </summary>
     public required string Sha256Sum { get; set; }
 
+    /// <summary>
+    /// Размер файла в байтах.
+    /// </summary>
     public required long Length { get; set; }
 }
 
@@ -35,6 +41,9 @@ public abstract class DiffSummary
 /// </summary>
 public class FileDiffSummary : DiffSummary
 {
+    /// <summary>
+    /// Признак изменения содержимого файла.
+    /// </summary>
     public required bool ContentChanged { get; set; }
 }
 
@@ -52,13 +61,28 @@ public abstract class DiffPayload
 /// </summary>
 public class FileDiffPayload : DiffPayload
 {
+    /// <summary>
+    /// Признак изменения содержимого файла.
+    /// </summary>
     public required bool ContentChanged { get; set; }
 
+    /// <summary>
+    /// ETag файла до изменения.
+    /// </summary>
     public required string? EtagChangedFrom { get; set; }
 
+    /// <summary>
+    /// ETag файла после изменения.
+    /// </summary>
     public required string? EtagChangedTo { get; set; }
 
+    /// <summary>
+    /// SHA-256 хэш файла до изменения.
+    /// </summary>
     public required string? Sha256ChangedFrom { get; set; }
 
+    /// <summary>
+    /// SHA-256 хэш файла после изменения.
+    /// </summary>
     public required string? Sha256ChangedTo { get; set; }
 }

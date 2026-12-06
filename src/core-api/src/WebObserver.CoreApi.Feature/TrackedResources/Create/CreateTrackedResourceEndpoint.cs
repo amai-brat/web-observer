@@ -1,39 +1,13 @@
-﻿using Cronos;
-using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
-using WebObserver.CoreApi.Feature.Abstractions;
 using WebObserver.CoreApi.Core.Entities;
+using WebObserver.CoreApi.Feature.Abstractions;
 
-namespace WebObserver.CoreApi.Feature.TrackedResources;
-
-/// <summary>
-/// Валидатор запроса создания отслеживаемого ресурса.
-/// </summary>
-public class CreateTrackedResourceRequestValidator : AbstractValidator<CreateTrackedResourceRequest>
-{
-    public CreateTrackedResourceRequestValidator()
-    {
-        RuleFor(x => x.TemplateId)
-            .GreaterThan(0);
-
-        RuleFor(x => x.CronExpression)
-            .NotEmpty()
-            .Must(expression =>
-                CronExpression.TryParse(expression, CronFormat.Standard, out _) ||
-                CronExpression.TryParse(expression, CronFormat.IncludeSeconds, out _))
-            .WithMessage("Значение не является корректным cron-выражением.");
-
-        RuleFor(x => ((CreateFileTrackedResourceRequest)x).FileUrl)
-            .NotEmpty()
-            .MaximumLength(2048)
-            .When(x => x is CreateFileTrackedResourceRequest);
-    }
-}
+namespace WebObserver.CoreApi.Feature.TrackedResources.Create;
 
 /// <summary>
 /// Создаёт новое отслеживаемое ресурс по шаблону.
@@ -56,6 +30,14 @@ public class CreateTrackedResourceEndpoint : EndpointBase
             .WithDescription("Создаёт отслеживаемый ресурс по шаблону и возвращает его идентификатор.");
     }
 
+    /// <summary>
+    /// Создаёт отслеживаемый ресурс по шаблону.
+    /// </summary>
+    /// <param name="request">Запрос на создание отслеживаемого ресурса.</param>
+    /// <param name="dbContext">Контекст записи в базу данных.</param>
+    /// <param name="currentUser">Текущий пользователь.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Результат операции: 201 с идентификатором созданного ресурса, 404 если шаблон не найден, 400 при несоответствии типа.</returns>
     private static async Task<IResult> HandleAsync(
         [FromBody] CreateTrackedResourceRequest request,
         [FromServices] IWriteDbContext dbContext,

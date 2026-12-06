@@ -1,99 +1,13 @@
-﻿using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
-using WebObserver.CoreApi.Feature.Abstractions;
 using WebObserver.CoreApi.Core.Entities;
+using WebObserver.CoreApi.Feature.Abstractions;
 
-namespace WebObserver.CoreApi.Feature.TrackedResources.Observations;
-
-/// <summary>
-/// Элемент списка наблюдений.
-/// </summary>
-public record ObservationListItem
-{
-    /// <summary>
-    /// Идентификатор наблюдения.
-    /// </summary>
-    public required Guid Id { get; init; }
-
-    /// <summary>
-    /// Дата и время наблюдения.
-    /// </summary>
-    public required DateTimeOffset OccuredAt { get; init; }
-
-    /// <summary>
-    /// Краткая информация о снимке.
-    /// </summary>
-    public required SnapshotSummary SnapshotSummary { get; init; }
-
-    /// <summary>
-    /// Краткая информация о diff с предыдущим наблюдением.
-    /// </summary>
-    public DiffSummary? DiffSummary { get; init; }
-}
-
-/// <summary>
-/// Страница списка наблюдений.
-/// </summary>
-public record ListObservationsResponse
-{
-    /// <summary>
-    /// Элементы текущей страницы.
-    /// </summary>
-    public required IReadOnlyList<ObservationListItem> Items { get; init; }
-
-    /// <summary>
-    /// Номер страницы, начиная с 1.
-    /// </summary>
-    public required int Page { get; init; }
-
-    /// <summary>
-    /// Размер страницы.
-    /// </summary>
-    public required int PageSize { get; init; }
-
-    /// <summary>
-    /// Общее количество наблюдений.
-    /// </summary>
-    public required int TotalCount { get; init; }
-}
-
-/// <summary>
-/// Валидатор параметров пагинации наблюдений.
-/// </summary>
-public class ListObservationsRequestValidator : AbstractValidator<ListObservationsRequest>
-{
-    public ListObservationsRequestValidator()
-    {
-        RuleFor(x => x.Page)
-            .InclusiveBetween(1, int.MaxValue);
-
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, 100);
-    }
-}
-
-/// <summary>
-/// Параметры запроса списка наблюдений.
-/// </summary>
-public record ListObservationsRequest
-{
-    /// <summary>
-    /// Номер страницы, начиная с 1.
-    /// </summary>
-    [FromQuery(Name = "page")]
-    public int Page { get; init; } = 1;
-
-    /// <summary>
-    /// Размер страницы, от 1 до 100.
-    /// </summary>
-    [FromQuery(Name = "pageSize")]
-    public int PageSize { get; init; } = 20;
-}
+namespace WebObserver.CoreApi.Feature.Observations.List;
 
 /// <summary>
 /// Возвращает страницу списка наблюдений отслеживаемого ресурса.
@@ -108,13 +22,22 @@ public class ListObservationsEndpoint : EndpointBase
     {
         return app.MapGet("tracked-resources/{id:guid}/observations", HandleAsync)
             .AddEndpointFilter<ValidationFilter<ListObservationsRequest>>()
-            .Produces<ListObservationsResponse>(StatusCodes.Status200OK)
+            .Produces<ListObservationsResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithSummary("Список наблюдений отслеживаемого ресурса.")
             .WithDescription("Возвращает страницу списка наблюдений отслеживаемого ресурса с краткой информацией о снимках и diff.");
     }
 
+    /// <summary>
+    /// Возвращает страницу списка наблюдений отслеживаемого ресурса.
+    /// </summary>
+    /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
+    /// <param name="request">Параметры пагинации.</param>
+    /// <param name="dbContext">Контекст чтения.</param>
+    /// <param name="currentUser">Текущий пользователь.</param>
+    /// <param name="cancellationToken">Токен отмены.</param>
+    /// <returns>Страница списка наблюдений.</returns>
     private static async Task<IResult> HandleAsync(
         [FromRoute] Guid id,
         [AsParameters] ListObservationsRequest request,

@@ -16,6 +16,8 @@ public abstract class EndpointBase
     /// <summary>
     /// Регистрирует endpoint в маршрутизаторе и присваивает ему имя.
     /// </summary>
+    /// <param name="app">Маршрутизатор приложения.</param>
+    /// <returns>Построитель маршрута endpoint'а.</returns>
     public RouteHandlerBuilder MapEndpoint(IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder builder = MapEndpointCore(app);
@@ -26,5 +28,7 @@ public abstract class EndpointBase
     /// <summary>
     /// Определяет маршрут, HTTP-метод и обработчик endpoint'а.
     /// </summary>
+    /// <param name="app">Маршрутизатор приложения.</param>
+    /// <returns>Построитель маршрута endpoint'а.</returns>
     protected abstract RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app);
 }

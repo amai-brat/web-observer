@@ -8,8 +8,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Infrastructure.Data;
 
-using Xunit;
-
 namespace WebObserver.CoreApi.Tests.Integration;
 
 /// <summary>

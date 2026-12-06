@@ -10,4 +10,48 @@
   <ItemGroup>
     <ProjectReference Include="..\WebObserver.CoreApi.Core\WebObserver.CoreApi.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Update="Auth\SignIn\SignIn.Request.cs">
+      <DependentUpon>SignInEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Auth\SignIn\SignIn.Response.cs">
+      <DependentUpon>SignInEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Auth\SignIn\SignIn.Validators.cs">
+      <DependentUpon>SignInEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Auth\SignUp\SignUp.Request.cs">
+      <DependentUpon>SignUpEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Auth\SignUp\SignUp.Validators.cs">
+      <DependentUpon>SignUpEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Templates\GetTemplates\GetTemplates.Response.cs">
+      <DependentUpon>GetTemplatesEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="TrackedResources\Create\CreateTrackedResource.Request.cs">
+      <DependentUpon>CreateTrackedResourceEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="TrackedResources\Create\CreateTrackedResource.Response.cs">
+      <DependentUpon>CreateTrackedResourceEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="TrackedResources\Create\CreateTrackedResource.Validators.cs">
+      <DependentUpon>CreateTrackedResourceEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="TrackedResources\List\ListTrackedResources.Request.cs">
+      <DependentUpon>ListTrackedResourcesEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="TrackedResources\List\ListTrackedResources.Response.cs">
+      <DependentUpon>ListTrackedResourcesEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="TrackedResources\List\ListTrackedResources.Validators.cs">
+      <DependentUpon>ListTrackedResourcesEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="TrackedResources\Get\GetTrackedResource.Mapping.cs">
+      <DependentUpon>GetTrackedResourceEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="TrackedResources\Get\GetTrackedResource.Response.cs">
+      <DependentUpon>GetTrackedResourceEndpoint.cs</DependentUpon>
+    </Compile>
+  </ItemGroup>
 </Project>

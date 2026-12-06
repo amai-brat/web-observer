@@ -2,7 +2,6 @@ using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace WebObserver.CoreApi.Feature.Abstractions;
 
@@ -11,6 +10,9 @@ public static class EndpointExtensions
     /// <summary>
     /// Регистрирует все наследники <see cref="EndpointBase"/> из сборки как синглтоны.
     /// </summary>
+    /// <param name="services">Коллекция сервисов.</param>
+    /// <param name="assembly">Сборка, содержащая endpoint'ы.</param>
+    /// <returns>Коллекция сервисов.</returns>
     public static IServiceCollection AddEndpoints(this IServiceCollection services, Assembly assembly)
     {
         Type[] endpointTypes = assembly
@@ -30,6 +32,9 @@ public static class EndpointExtensions
     /// <summary>
     /// Регистрирует все endpoint'ы в группе <c>api/v1</c> с обязательной авторизацией.
     /// </summary>
+    /// <param name="app">Построитель маршрутов.</param>
+    /// <param name="services">Провайдер сервисов.</param>
+    /// <returns>Построитель маршрутов.</returns>
     public static IEndpointRouteBuilder MapEndpoints(this IEndpointRouteBuilder app, IServiceProvider services)
     {
         RouteGroupBuilder group = app.MapGroup("api/v1").RequireAuthorization();

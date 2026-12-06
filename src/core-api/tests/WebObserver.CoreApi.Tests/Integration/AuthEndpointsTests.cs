@@ -1,8 +1,8 @@
 ﻿using System.Net;
-using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
-using WebObserver.CoreApi.Feature.Auth;
-using WebObserver.CoreApi.Feature.Templates;
+using WebObserver.CoreApi.Feature.Auth.SignIn;
+using WebObserver.CoreApi.Feature.Auth.SignUp;
+using WebObserver.CoreApi.Feature.Templates.GetTemplates;
 using Xunit;
 
 namespace WebObserver.CoreApi.Tests.Integration;

@@ -17,7 +17,12 @@ public class ValidationFilter<TRequest> : IEndpointFilter
         _validator = validator;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Валидирует аргумент запроса и передаёт управление следующему фильтру.
+    /// </summary>
+    /// <param name="context">Контекст вызова endpoint-фильтра.</param>
+    /// <param name="next">Следующий фильтр в цепочке.</param>
+    /// <returns>Результат обработки запроса.</returns>
     public async ValueTask<object?> InvokeAsync(
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
@@ -6,49 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Feature.Abstractions;
 
-namespace WebObserver.CoreApi.Feature.Templates;
-
-/// <summary>
-/// Шаблон отслеживания в ответе.
-/// </summary>
-public record TemplateResponse
-{
-    /// <summary>
-    /// Идентификатор шаблона.
-    /// </summary>
-    public required int Id { get; init; }
-
-    /// <summary>
-    /// Название шаблона.
-    /// </summary>
-    public required string Name { get; init; }
-
-    /// <summary>
-    /// Описание шаблона.
-    /// </summary>
-    public required string Description { get; init; }
-
-    /// <summary>
-    /// Поддерживает ли шаблон сохранение содержимого в S3.
-    /// </summary>
-    public required bool SupportsStorage { get; init; }
-
-    /// <summary>
-    /// Дискриминатор типа отслеживаемого ресурса, создаваемого по шаблону.
-    /// </summary>
-    public required string Discriminator { get; init; }
-}
-
-/// <summary>
-/// Список шаблонов отслеживания.
-/// </summary>
-public record GetTemplatesResponse
-{
-    /// <summary>
-    /// Доступные шаблоны.
-    /// </summary>
-    public required IReadOnlyList<TemplateResponse> Templates { get; init; }
-}
+namespace WebObserver.CoreApi.Feature.Templates.GetTemplates;
 
 /// <summary>
 /// Возвращает список доступных шаблонов отслеживания.
@@ -62,11 +20,17 @@ public class GetTemplatesEndpoint : EndpointBase
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)
     {
         return app.MapGet("templates", HandleAsync)
-            .Produces<GetTemplatesResponse>(StatusCodes.Status200OK)
+            .Produces<GetTemplatesResponse>()
             .WithSummary("Список шаблонов отслеживания.")
             .WithDescription("Возвращает все доступные шаблоны отслеживания.");
     }
 
+    /// <summary>
+    /// Получить список шаблонов отслеживания.
+    /// </summary>
+    /// <param name="dbContext">Контекст чтения базы данных.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Список шаблонов отслеживания.</returns>
     private static async Task<IResult> HandleAsync(
         [FromServices] IReadDbContext dbContext,
         CancellationToken cancellationToken)

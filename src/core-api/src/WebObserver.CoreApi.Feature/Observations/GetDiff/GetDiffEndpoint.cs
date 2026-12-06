@@ -1,34 +1,13 @@
-﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
-using WebObserver.CoreApi.Feature.Abstractions;
 using WebObserver.CoreApi.Core.Entities;
+using WebObserver.CoreApi.Feature.Abstractions;
 
-namespace WebObserver.CoreApi.Feature.TrackedResources.Observations;
-
-/// <summary>
-/// Ответ с diff наблюдения.
-/// </summary>
-public record GetDiffResponse
-{
-    /// <summary>
-    /// Идентификатор наблюдения, для которого возвращается diff.
-    /// </summary>
-    public required Guid ObservationId { get; init; }
-
-    /// <summary>
-    /// Идентификатор предыдущего наблюдения.
-    /// </summary>
-    public required Guid FirstObservationId { get; init; }
-
-    /// <summary>
-    /// Полезная нагрузка diff.
-    /// </summary>
-    public required DiffPayload Payload { get; init; }
-}
+namespace WebObserver.CoreApi.Feature.Observations.GetDiff;
 
 /// <summary>
 /// Возвращает diff наблюдения с предыдущим наблюдением.
@@ -42,12 +21,21 @@ public class GetDiffEndpoint : EndpointBase
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)
     {
         return app.MapGet("tracked-resources/{id:guid}/observations/{observationId:guid}/diff", HandleAsync)
-            .Produces<GetDiffResponse>(StatusCodes.Status200OK)
+            .Produces<GetDiffResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithSummary("Diff наблюдения.")
             .WithDescription("Возвращает diff наблюдения с предыдущим наблюдением отслеживаемого ресурса.");
     }
 
+    /// <summary>
+    /// Возвращает diff наблюдения с предыдущим наблюдением.
+    /// </summary>
+    /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
+    /// <param name="observationId">Идентификатор наблюдения.</param>
+    /// <param name="dbContext">Контекст чтения базы данных.</param>
+    /// <param name="currentUser">Текущий пользователь.</param>
+    /// <param name="cancellationToken">Токен отмены.</param>
+    /// <returns>Diff наблюдения.</returns>
     private static async Task<IResult> HandleAsync(
         [FromRoute] Guid id,
         [FromRoute] Guid observationId,

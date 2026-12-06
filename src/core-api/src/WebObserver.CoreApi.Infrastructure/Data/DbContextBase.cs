@@ -14,16 +14,34 @@ public abstract class DbContextBase(DbContextOptions options) : DbContext(option
 {
     private static readonly JsonSerializerOptions JsonOptions = new();
 
+    /// <summary>
+    /// Пользователи.
+    /// </summary>
     public DbSet<User> Users => Set<User>();
 
+    /// <summary>
+    /// Шаблоны.
+    /// </summary>
     public DbSet<Template> Templates => Set<Template>();
 
+    /// <summary>
+    /// Отслеживаемые ресурсы.
+    /// </summary>
     public DbSet<TrackedResource> TrackedResources => Set<TrackedResource>();
 
+    /// <summary>
+    /// Наблюдения.
+    /// </summary>
     public DbSet<Observation> Observations => Set<Observation>();
 
+    /// <summary>
+    /// Различия.
+    /// </summary>
     public DbSet<Diff> Diffs => Set<Diff>();
 
+    /// <summary>
+    /// Снимки файлов.
+    /// </summary>
     public DbSet<FileSnapshot> FileSnapshots => Set<FileSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -9,7 +9,13 @@ namespace WebObserver.CoreApi.Feature.OpenApi;
 /// </summary>
 public class BearerOperationTransformer : IOpenApiOperationTransformer
 {
-    /// <inheritdoc />
+    /// <summary>
+    /// Добавляет требование безопасности Bearer к операции, если она требует авторизации.
+    /// </summary>
+    /// <param name="operation">Операция OpenAPI.</param>
+    /// <param name="context">Контекст трансформации операции.</param>
+    /// <param name="cancellationToken">Токен отмены.</param>
+    /// <returns>Задача, представляющая асинхронную операцию.</returns>
     public Task TransformAsync(
         OpenApiOperation operation,
         OpenApiOperationTransformerContext context,

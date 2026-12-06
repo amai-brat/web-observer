@@ -1,49 +1,12 @@
-﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Feature.Abstractions;
-using WebObserver.CoreApi.Core.Entities;
 
-namespace WebObserver.CoreApi.Feature.TrackedResources.Observations;
-
-/// <summary>
-/// Ответ с метаданными и содержимым снимка.
-/// </summary>
-public record GetSnapshotResponse
-{
-    /// <summary>
-    /// Идентификатор наблюдения.
-    /// </summary>
-    public required Guid ObservationId { get; init; }
-
-    /// <summary>
-    /// Дата и время наблюдения.
-    /// </summary>
-    public required DateTimeOffset OccuredAt { get; init; }
-
-    /// <summary>
-    /// Etag снимка.
-    /// </summary>
-    public string? Etag { get; init; }
-
-    /// <summary>
-    /// SHA-256 хеш содержимого.
-    /// </summary>
-    public required string Sha256Sum { get; init; }
-
-    /// <summary>
-    /// Размер содержимого в байтах.
-    /// </summary>
-    public required long Length { get; init; }
-
-    /// <summary>
-    /// Содержимое снимка в base64. Отсутствует, если размер превышает 64 КБ.
-    /// </summary>
-    public string? ContentBase64 { get; init; }
-}
+namespace WebObserver.CoreApi.Feature.Observations.GetSnapshot;
 
 /// <summary>
 /// Возвращает снимок наблюдения.
@@ -59,13 +22,23 @@ public class GetSnapshotEndpoint : EndpointBase
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)
     {
         return app.MapGet("tracked-resources/{id:guid}/observations/{observationId:guid}/snapshot", HandleAsync)
-            .Produces<GetSnapshotResponse>(StatusCodes.Status200OK)
+            .Produces<GetSnapshotResponse>()
             .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithSummary("Снимок наблюдения.")
             .WithDescription("Возвращает снимок наблюдения: JSON с метаданными и содержимым в base64, если размер не превышает 64 КБ, иначе файл с содержимым.");
     }
 
+    /// <summary>
+    /// Возвращает снимок наблюдения.
+    /// </summary>
+    /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
+    /// <param name="observationId">Идентификатор наблюдения.</param>
+    /// <param name="dbContext">Контекст чтения базы данных.</param>
+    /// <param name="storage">Хранилище S3.</param>
+    /// <param name="currentUser">Текущий пользователь.</param>
+    /// <param name="cancellationToken">Токен отмены.</param>
+    /// <returns>Снимок наблюдения в виде JSON или файла.</returns>
     private static async Task<IResult> HandleAsync(
         [FromRoute] Guid id,
         [FromRoute] Guid observationId,

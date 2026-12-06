@@ -1,6 +1,9 @@
 ﻿using FluentValidation.TestHelper;
-using WebObserver.CoreApi.Feature.Auth;
-using WebObserver.CoreApi.Feature.TrackedResources;
+using WebObserver.CoreApi.Feature.Auth.SignIn;
+using WebObserver.CoreApi.Feature.Auth.SignUp;
+using WebObserver.CoreApi.Feature.TrackedResources.Create;
+using WebObserver.CoreApi.Feature.TrackedResources.List;
+using WebObserver.CoreApi.Feature.TrackedResources.Update;
 
 using Xunit;
 

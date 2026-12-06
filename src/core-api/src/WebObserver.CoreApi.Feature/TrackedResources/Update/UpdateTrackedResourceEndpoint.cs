@@ -1,5 +1,3 @@
-﻿using Cronos;
-using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -9,34 +7,7 @@ using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Feature.Abstractions;
 using WebObserver.CoreApi.Core.Entities;
 
-namespace WebObserver.CoreApi.Feature.TrackedResources;
-
-/// <summary>
-/// Запрос обновления расписания отслеживаемого ресурса.
-/// </summary>
-public record UpdateTrackedResourceRequest
-{
-    /// <summary>
-    /// Новое cron-выражение расписания наблюдений.
-    /// </summary>
-    public required string CronExpression { get; init; }
-}
-
-/// <summary>
-/// Валидатор запроса обновления расписания.
-/// </summary>
-public class UpdateTrackedResourceRequestValidator : AbstractValidator<UpdateTrackedResourceRequest>
-{
-    public UpdateTrackedResourceRequestValidator()
-    {
-        RuleFor(x => x.CronExpression)
-            .NotEmpty()
-            .Must(expression =>
-                CronExpression.TryParse(expression, CronFormat.Standard, out _) ||
-                CronExpression.TryParse(expression, CronFormat.IncludeSeconds, out _))
-            .WithMessage("Значение не является корректным cron-выражением.");
-    }
-}
+namespace WebObserver.CoreApi.Feature.TrackedResources.Update;
 
 /// <summary>
 /// Обновляет cron-расписание отслеживаемого ресурса.
@@ -59,6 +30,15 @@ public class UpdateTrackedResourceEndpoint : EndpointBase
             .WithDescription("Обновляет cron-выражение расписания наблюдений отслеживаемого ресурса.");
     }
 
+    /// <summary>
+    /// Обновляет cron-выражение расписания наблюдений отслеживаемого ресурса.
+    /// </summary>
+    /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
+    /// <param name="request">Запрос с новым cron-выражением.</param>
+    /// <param name="dbContext">Контекст записи в базу данных.</param>
+    /// <param name="currentUser">Текущий пользователь.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Результат операции: 204 при успехе, 404 если ресурс не найден.</returns>
     private static async Task<IResult> HandleAsync(
         [FromRoute] Guid id,
         [FromBody] UpdateTrackedResourceRequest request,

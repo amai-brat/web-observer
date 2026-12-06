@@ -7,14 +7,26 @@ namespace WebObserver.CoreApi.Infrastructure.Auth;
 /// </summary>
 public class JwtOptions
 {
+    /// <summary>
+    /// Имя секции конфигурации.
+    /// </summary>
     public const string SectionName = "JwtOptions";
 
+    /// <summary>
+    /// Издатель токена.
+    /// </summary>
     [Required]
     public required string Issuer { get; init; }
 
+    /// <summary>
+    /// Аудитория токена.
+    /// </summary>
     [Required]
     public required string Audience { get; init; }
 
+    /// <summary>
+    /// Секретный ключ подписи токена.
+    /// </summary>
     [Required]
     [MinLength(32)]
     public required string SecretKey { get; init; }
