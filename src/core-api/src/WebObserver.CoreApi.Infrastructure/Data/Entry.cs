@@ -1,11 +1,46 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using WebObserver.CoreApi.Core.Abstractions;
 
 namespace WebObserver.CoreApi.Infrastructure.Data;
 
 public static class Entry
 {
-    public static IServiceCollection AddData(this IServiceCollection services)
+    /// <summary>
+    /// Регистрирует контексты чтения и записи на PostgreSQL.
+    /// </summary>
+    public static IServiceCollection AddData(this IServiceCollection services, IConfiguration configuration)
     {
+        var writeConnectionString = configuration.GetConnectionString("WriteDb")
+            ?? throw new InvalidOperationException("Connection string 'WriteDb' is not configured.");
+
+        var readConnectionString = configuration.GetConnectionString("ReadDb")
+            ?? throw new InvalidOperationException("Connection string 'ReadDb' is not configured.");
+
+        var writeDataSource = new NpgsqlDataSourceBuilder(writeConnectionString)
+            .EnableDynamicJson()
+            .Build();
+
+        var readDataSource = new NpgsqlDataSourceBuilder(readConnectionString)
+            .EnableDynamicJson()
+            .Build();
+
+        services.AddSingleton(writeDataSource);
+        services.AddSingleton(readDataSource);
+
+        services.AddDbContext<WriteDbContext>(options => options
+            .UseNpgsql(writeDataSource)
+            .UseSnakeCaseNamingConvention());
+
+        services.AddDbContext<ReadDbContext>(options => options
+            .UseNpgsql(readDataSource)
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<IWriteDbContext>(sp => sp.GetRequiredService<WriteDbContext>());
+        services.AddScoped<IReadDbContext>(sp => sp.GetRequiredService<ReadDbContext>());
+
         return services;
     }
 }

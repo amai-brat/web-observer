@@ -4,13 +4,16 @@
         <File Path=".gitignore" />
     </Folder>
     <Folder Name="/src/">
-        <File Path="src\Directory.Build.props" />
-        <File Path="src\Directory.Packages.props" />
+        <File Path="src/Directory.Build.props" />
+        <File Path="src/Directory.Packages.props" />
         <Project Path="src/WebObserver.CoreApi.Core/WebObserver.CoreApi.Core.csproj" />
         <Project Path="src/WebObserver.CoreApi.Feature/WebObserver.CoreApi.Feature.csproj" />
         <Project Path="src/WebObserver.CoreApi.Infrastructure/WebObserver.CoreApi.Infrastructure.csproj" />
         <Project Path="src/WebObserver.CoreApi.Web/WebObserver.CoreApi.Web.csproj" />
     </Folder>
     <Folder Name="/test/">
+        <File Path="tests/Directory.Build.props" />
+        <File Path="tests/Directory.Packages.props" />
+        <Project Path="tests/WebObserver.CoreApi.Tests/WebObserver.CoreApi.Tests.csproj" />
     </Folder>
 </Solution>

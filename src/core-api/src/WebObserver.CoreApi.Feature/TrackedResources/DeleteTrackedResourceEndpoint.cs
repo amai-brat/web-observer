@@ -1,0 +1,52 @@
+﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using WebObserver.CoreApi.Core.Abstractions;
+using WebObserver.CoreApi.Feature.Abstractions;
+using WebObserver.CoreApi.Core.Entities;
+
+namespace WebObserver.CoreApi.Feature.TrackedResources;
+
+/// <summary>
+/// Удаляет отслеживаемый ресурс (мягкое удаление).
+/// </summary>
+public class DeleteTrackedResourceEndpoint : EndpointBase
+{
+    /// <inheritdoc />
+    public override string Name => "DeleteTrackedResource";
+
+    /// <inheritdoc />
+    protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)
+    {
+        return app.MapDelete("tracked-resources/{id:guid}", HandleAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithSummary("Удаление отслеживаемого ресурса.")
+            .WithDescription("Выполняет мягкое удаление отслеживаемого ресурса: помечает его как удалённый и фиксирует дату завершения отслеживания.");
+    }
+
+    private static async Task<IResult> HandleAsync(
+        [FromRoute] Guid id,
+        [FromServices] IWriteDbContext dbContext,
+        [FromServices] ICurrentUser currentUser,
+        CancellationToken cancellationToken)
+    {
+        TrackedResource? resource = await dbContext.TrackedResources
+            .FirstOrDefaultAsync(r => r.Id == id && r.UserId == currentUser.Id && !r.IsDeleted, cancellationToken);
+        if (resource is null)
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Ресурс не найден.",
+                detail: $"Отслеживаемый ресурс с идентификатором {id} не найден.");
+        }
+
+        resource.IsDeleted = true;
+        resource.EndedAt = DateTimeOffset.UtcNow;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return TypedResults.NoContent();
+    }
+}

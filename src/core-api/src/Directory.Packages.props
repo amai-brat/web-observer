@@ -1,14 +1,24 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <CentralPackageTransititvePinningEnabled>true</CentralPackageTransititvePinningEnabled>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
     <MicrosoftPackageVersion>11.0.*</MicrosoftPackageVersion>
   </PropertyGroup>
-  <ImportGroup>
+  <ItemGroup>
     <!-- Microsoft -->
-
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="$(MicrosoftPackageVersion)" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="$(MicrosoftPackageVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="$(MicrosoftPackageVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(MicrosoftPackageVersion)" />
+    <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.*" />
     <!-- Other -->
-
-  </ImportGroup>
+    <PackageVersion Include="AWSSDK.S3" Version="4.*" />
+    <PackageVersion Include="Cronos" Version="0.8.*" />
+    <PackageVersion Include="EFCore.NamingConventions" Version="11.*" />
+    <PackageVersion Include="FluentValidation" Version="12.*" />
+    <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.*" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.*" />
+    <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="9.*" />
+  </ItemGroup>
 </Project>
