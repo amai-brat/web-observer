@@ -30,13 +30,3 @@ if (app.Environment.IsDevelopment())
 }
 
 app.Run();
-
-namespace WebObserver.CoreApi.Web
-{
-    /// <summary>
-    /// Точка входа приложения; partial-класс нужен для интеграционных тестов через WebApplicationFactory.
-    /// </summary>
-    public partial class Program
-    {
-    }
-}

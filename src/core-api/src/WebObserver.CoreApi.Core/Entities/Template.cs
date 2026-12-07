@@ -26,7 +26,7 @@ public class Template
     public bool SupportsStorage { get; set; }
 
     /// <summary>
-    /// Дискриминатор типа отслеживаемого ресурса, создаваемого по шаблону (совпадает с дискриминатором TPH-иерархии).
+    /// Дискриминатор типа отслеживаемого ресурса, создаваемого по шаблону.
     /// </summary>
     public required string Discriminator { get; set; }
 }

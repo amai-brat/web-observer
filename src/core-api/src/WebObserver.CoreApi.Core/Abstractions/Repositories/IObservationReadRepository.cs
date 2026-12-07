@@ -8,15 +8,6 @@ namespace WebObserver.CoreApi.Core.Abstractions.Repositories;
 public interface IObservationReadRepository
 {
     /// <summary>
-    /// Проверить существование наблюдения у отслеживаемого ресурса.
-    /// </summary>
-    /// <param name="id">Идентификатор наблюдения.</param>
-    /// <param name="trackedResourceId">Идентификатор отслеживаемого ресурса.</param>
-    /// <param name="cancellationToken">Токен отмены операции.</param>
-    /// <returns>True, если наблюдение принадлежит указанному ресурсу.</returns>
-    Task<bool> ExistsForTrackedResourceAsync(Guid id, Guid trackedResourceId, CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// Получить страницу наблюдений отслеживаемого ресурса.
     /// </summary>
     /// <param name="trackedResourceId">Идентификатор отслеживаемого ресурса.</param>

@@ -6,8 +6,8 @@ namespace WebObserver.CoreApi.Feature.TrackedResources.Get;
 /// Базовый полиморфный ответ с отслеживаемым ресурсом.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
-[JsonDerivedType(typeof(FileTrackedResourceResponse), "file")]
-public abstract class TrackedResourceResponse
+[JsonDerivedType(typeof(FileGetTrackedResourceResponse), "file")]
+public abstract class GetTrackedResourceResponse
 {
     /// <summary>
     /// Идентификатор ресурса.
@@ -53,7 +53,7 @@ public abstract class TrackedResourceResponse
 /// <summary>
 /// Ответ с отслеживанием файла в интернете.
 /// </summary>
-public class FileTrackedResourceResponse : TrackedResourceResponse
+public class FileGetTrackedResourceResponse : GetTrackedResourceResponse
 {
     /// <summary>
     /// URL отслеживаемого файла.

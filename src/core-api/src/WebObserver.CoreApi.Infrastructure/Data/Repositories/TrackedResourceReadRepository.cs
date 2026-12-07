@@ -30,8 +30,6 @@ public class TrackedResourceReadRepository(ReadDbContext dbContext) : ITrackedRe
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        // Сортировка по Id, а не по StartedAt: Guid v7 время-упорядочен, поэтому порядок совпадает
-        // с хронологическим, и сортировка работает одинаково в PostgreSQL и SQLite.
         var items = await query
             .OrderByDescending(r => r.Id)
             .Skip((page - 1) * pageSize)

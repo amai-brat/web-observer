@@ -58,8 +58,6 @@ public class GetSnapshotEndpoint : EndpointBase
                 detail: $"Отслеживаемый ресурс с идентификатором {id} не найден.");
         }
 
-        // Снапшот ищется только среди наблюдений проверенного ресурса,
-        // иначе по чужому observationId можно получить чужие данные.
         var snapshot = await snapshots.GetForObservationAsync(observationId, id, cancellationToken);
         if (snapshot is null)
         {

@@ -53,5 +53,29 @@
     <Compile Update="TrackedResources\Get\GetTrackedResource.Response.cs">
       <DependentUpon>GetTrackedResourceEndpoint.cs</DependentUpon>
     </Compile>
+    <Compile Update="Observations\GetDiff\GetDiff.Response.cs">
+      <DependentUpon>GetDiffEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Observations\GetSnapshot\GetSnapshot.Response.cs">
+      <DependentUpon>GetSnapshotEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Observations\List\ListObservations.Request.cs">
+      <DependentUpon>ListObservationsEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Observations\List\ListObservations.Response.cs">
+      <DependentUpon>ListObservationsEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Observations\List\ListObservations.Validators.cs">
+      <DependentUpon>ListObservationsEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="TrackedResources\Update\UpdateTrackedResource.Request.cs">
+      <DependentUpon>UpdateTrackedResourceEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="TrackedResources\Update\UpdateTrackedResource.Validators.cs">
+      <DependentUpon>UpdateTrackedResourceEndpoint.cs</DependentUpon>
+    </Compile>
+    <Compile Update="TrackedResources\Create\CreateTrackedResource.Mapping.cs">
+      <DependentUpon>CreateTrackedResourceEndpoint.cs</DependentUpon>
+    </Compile>
   </ItemGroup>
 </Project>

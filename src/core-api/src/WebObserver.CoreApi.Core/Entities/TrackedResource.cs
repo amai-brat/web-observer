@@ -60,10 +60,13 @@ public abstract class TrackedResource
     /// </summary>
     public string? LockId { get; set; }
 
+    /// <summary>
+    /// Время, до которого блокировка удерживается.
+    /// </summary>
     public DateTimeOffset? LockedUntil { get; set; }
 
     /// <summary>
-    /// Сохранять ли снапшоты в S3-хранилище. Null означает значение по умолчанию из шаблона.
+    /// Сохранять ли снапшоты в S3-хранилище.
     /// </summary>
     public bool? SaveToStorage { get; set; }
 

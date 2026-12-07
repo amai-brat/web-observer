@@ -37,7 +37,7 @@ public class GetTemplatesEndpoint : EndpointBase
         var allTemplates = await templates.GetAllAsync(cancellationToken);
 
         var response = allTemplates
-            .Select(t => new TemplateResponse
+            .Select(t => new TemplateDto
             {
                 Id = t.Id,
                 Name = t.Name,

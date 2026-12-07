@@ -12,11 +12,10 @@ public static class TrackedResourceMapper
     /// </summary>
     /// <param name="resource">Сущность отслеживаемого ресурса.</param>
     /// <returns>Полиморфный DTO ответа.</returns>
-    public static TrackedResourceResponse ToResponse(this TrackedResource resource)
-    {
-        return resource switch
+    public static GetTrackedResourceResponse ToResponse(this TrackedResource resource) =>
+        resource switch
         {
-            FileTrackedResource file => new FileTrackedResourceResponse
+            FileTrackedResource file => new FileGetTrackedResourceResponse
             {
                 Id = file.Id,
                 TemplateId = file.TemplateId,
@@ -30,5 +29,4 @@ public static class TrackedResourceMapper
             },
             _ => throw new NotSupportedException($"Тип ресурса '{resource.GetType().Name}' не поддерживается."),
         };
-    }
 }

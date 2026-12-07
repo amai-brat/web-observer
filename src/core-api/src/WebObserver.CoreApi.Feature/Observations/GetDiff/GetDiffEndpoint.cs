@@ -55,16 +55,7 @@ public class GetDiffEndpoint : EndpointBase
                 detail: $"Отслеживаемый ресурс с идентификатором {id} не найден.");
         }
 
-        var observationExists = await observations.ExistsForTrackedResourceAsync(observationId, id, cancellationToken);
-        if (!observationExists)
-        {
-            return TypedResults.Problem(
-                statusCode: StatusCodes.Status404NotFound,
-                title: "Наблюдение не найдено.",
-                detail: $"Наблюдение с идентификатором {observationId} не найдено.");
-        }
-
-        var diff = await diffs.GetByObservationAsync(observationId, cancellationToken);
+        var diff = await diffs.GetForObservationAsync(observationId, id, cancellationToken);
         if (diff is null)
         {
             return TypedResults.Problem(

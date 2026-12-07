@@ -24,8 +24,6 @@ public class ObservationReadRepository(ReadDbContext dbContext) : IObservationRe
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        // Сортировка по Id, а не по OccuredAt: Guid v7 время-упорядочен, поэтому порядок совпадает
-        // с хронологическим, и сортировка работает одинаково в PostgreSQL и SQLite.
         var items = await query
             .OrderByDescending(o => o.Id)
             .Skip((page - 1) * pageSize)

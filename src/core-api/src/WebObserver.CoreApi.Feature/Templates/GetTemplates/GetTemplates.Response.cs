@@ -3,7 +3,7 @@ namespace WebObserver.CoreApi.Feature.Templates.GetTemplates;
 /// <summary>
 /// Шаблон отслеживания в ответе.
 /// </summary>
-public record TemplateResponse
+public record TemplateDto
 {
     /// <summary>
     /// Идентификатор шаблона.
@@ -39,5 +39,5 @@ public record GetTemplatesResponse
     /// <summary>
     /// Доступные шаблоны.
     /// </summary>
-    public required IReadOnlyList<TemplateResponse> Templates { get; init; }
+    public required IReadOnlyList<TemplateDto> Templates { get; init; }
 }

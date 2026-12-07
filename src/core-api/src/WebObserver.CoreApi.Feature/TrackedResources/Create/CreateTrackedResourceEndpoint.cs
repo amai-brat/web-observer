@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Core.Abstractions.Repositories;
-using WebObserver.CoreApi.Core.Entities;
 using WebObserver.CoreApi.Feature.Abstractions;
 
 namespace WebObserver.CoreApi.Feature.TrackedResources.Create;
@@ -55,7 +54,7 @@ public class CreateTrackedResourceEndpoint : EndpointBase
                 detail: $"Шаблон с идентификатором {request.TemplateId} не существует.");
         }
 
-        if (request is CreateFileTrackedResourceRequest fileRequest && template.Discriminator != "file")
+        if (request is CreateFileTrackedResourceRequest && template.Discriminator != "file")
         {
             return TypedResults.Problem(
                 statusCode: StatusCodes.Status400BadRequest,
@@ -63,22 +62,12 @@ public class CreateTrackedResourceEndpoint : EndpointBase
                 detail: $"Шаблон {template.Id} не предназначен для отслеживания файлов.");
         }
 
-        TrackedResource resource = request switch
-        {
-            CreateFileTrackedResourceRequest file => new FileTrackedResource
-            {
-                UserId = currentUser.Id,
-                TemplateId = template.Id,
-                CronExpression = file.CronExpression,
-                SaveToStorage = file.SaveToStorage,
-                FileUrl = file.FileUrl,
-            },
-            _ => throw new NotSupportedException($"Тип запроса '{request.GetType().Name}' не поддерживается."),
-        };
+        var resource = request.ToTrackedResource(currentUser, template); 
 
         await trackedResources.AddAsync(resource, cancellationToken);
         await trackedResources.SaveChangesAsync(cancellationToken);
 
-        return TypedResults.Created($"/api/v1/tracked-resources/{resource.Id}", new CreateTrackedResourceResponse { Id = resource.Id });
+        return TypedResults.Created($"/api/v1/tracked-resources/{resource.Id}", 
+            new CreateTrackedResourceResponse { Id = resource.Id });
     }
 }

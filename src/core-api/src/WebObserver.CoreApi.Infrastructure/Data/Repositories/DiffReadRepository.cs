@@ -10,8 +10,10 @@ namespace WebObserver.CoreApi.Infrastructure.Data.Repositories;
 public class DiffReadRepository(ReadDbContext dbContext) : IDiffReadRepository
 {
     /// <inheritdoc />
-    public async Task<Diff?> GetByObservationAsync(Guid observationId, CancellationToken cancellationToken = default) =>
+    public async Task<Diff?> GetForObservationAsync(Guid observationId, Guid trackedResourceId, CancellationToken cancellationToken = default) =>
         await dbContext.Diffs
             .AsNoTracking()
-            .FirstOrDefaultAsync(d => d.SecondObservationId == observationId, cancellationToken);
+            .Where(d => d.SecondObservationId == observationId && 
+                        d.SecondObservation!.TrackedResourceId == trackedResourceId)
+            .FirstOrDefaultAsync(cancellationToken);
 }

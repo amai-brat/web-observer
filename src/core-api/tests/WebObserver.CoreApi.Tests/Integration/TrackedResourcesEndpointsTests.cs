@@ -118,7 +118,7 @@ public class TrackedResourcesEndpointsTests
         var response = await client.GetAsync($"api/v1/tracked-resources/{created!.Id}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var resource = await response.Content.ReadFromJsonAsync<FileTrackedResourceResponse>();
+        var resource = await response.Content.ReadFromJsonAsync<FileGetTrackedResourceResponse>();
         Assert.NotNull(resource);
         Assert.Equal(created.Id, resource!.Id);
         Assert.Equal(1, resource.TemplateId);
@@ -188,7 +188,7 @@ public class TrackedResourcesEndpointsTests
 
         Assert.Equal(HttpStatusCode.NoContent, updateResponse.StatusCode);
         var getResponse = await client.GetAsync($"api/v1/tracked-resources/{created.Id}");
-        var resource = await getResponse.Content.ReadFromJsonAsync<FileTrackedResourceResponse>();
+        var resource = await getResponse.Content.ReadFromJsonAsync<FileGetTrackedResourceResponse>();
         Assert.Equal("30 6 * * 1", resource!.CronExpression);
     }
 

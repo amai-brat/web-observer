@@ -20,7 +20,7 @@ public class GetTrackedResourceEndpoint : EndpointBase
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)
     {
         return app.MapGet("tracked-resources/{id:guid}", HandleAsync)
-            .Produces<TrackedResourceResponse>()
+            .Produces<GetTrackedResourceResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithSummary("Получение отслеживаемого ресурса.")
             .WithDescription("Возвращает отслеживаемый ресурс текущего пользователя по идентификатору.");
