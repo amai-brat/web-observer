@@ -17,6 +17,9 @@ public class ListTrackedResourcesEndpoint : EndpointBase
     public override string Name => "ListTrackedResources";
 
     /// <inheritdoc />
+    public override string Tag => "TrackedResource";
+    
+    /// <inheritdoc />
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)
     {
         return app.MapGet("tracked-resources", HandleAsync)

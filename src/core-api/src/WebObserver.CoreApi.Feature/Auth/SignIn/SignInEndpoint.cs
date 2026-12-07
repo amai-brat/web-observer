@@ -17,6 +17,9 @@ public class SignInEndpoint : EndpointBase
     public override string Name => "SignIn";
 
     /// <inheritdoc />
+    public override string Tag => "User";
+
+    /// <inheritdoc />
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)
     {
         return app.MapPost("auth/signin", HandleAsync)

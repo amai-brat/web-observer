@@ -17,6 +17,9 @@ public class DeleteTrackedResourceEndpoint : EndpointBase
     public override string Name => "DeleteTrackedResource";
 
     /// <inheritdoc />
+    public override string Tag => "TrackedResource";
+    
+    /// <inheritdoc />
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)
     {
         return app.MapDelete("tracked-resources/{id:guid}", HandleAsync)

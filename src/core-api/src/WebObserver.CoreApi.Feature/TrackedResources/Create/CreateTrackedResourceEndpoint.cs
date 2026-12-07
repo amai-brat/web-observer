@@ -15,6 +15,9 @@ public class CreateTrackedResourceEndpoint : EndpointBase
 {
     /// <inheritdoc />
     public override string Name => "CreateTrackedResource";
+    
+    /// <inheritdoc />
+    public override string Tag => "TrackedResource";
 
     /// <inheritdoc />
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)

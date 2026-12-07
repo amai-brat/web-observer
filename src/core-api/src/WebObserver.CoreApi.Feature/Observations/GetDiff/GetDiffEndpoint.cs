@@ -15,6 +15,9 @@ public class GetDiffEndpoint : EndpointBase
 {
     /// <inheritdoc />
     public override string Name => "GetDiff";
+    
+    /// <inheritdoc />
+    public override string Tag => "Observation";
 
     /// <inheritdoc />
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)

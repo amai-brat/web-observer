@@ -14,6 +14,9 @@ public class GetTemplatesEndpoint : EndpointBase
 {
     /// <inheritdoc />
     public override string Name => "GetTemplates";
+    
+    /// <inheritdoc />
+    public override string Tag => "Template";
 
     /// <inheritdoc />
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)

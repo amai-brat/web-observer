@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 
 namespace WebObserver.CoreApi.Feature.Abstractions;
@@ -12,6 +13,11 @@ public abstract class EndpointBase
     /// Уникальное имя endpoint'а, используемое для генерации ссылок.
     /// </summary>
     public abstract string Name { get; }
+    
+    /// <summary>
+    /// Тэг endpoint'а.
+    /// </summary>
+    public abstract string Tag { get; }
 
     /// <summary>
     /// Зарегистрировать endpoint в маршрутизаторе и присвоить ему имя.
@@ -22,6 +28,7 @@ public abstract class EndpointBase
     {
         var builder = MapEndpointCore(app);
         builder.WithName(Name);
+        builder.WithTags(Tag);
         return builder;
     }
 

@@ -15,6 +15,9 @@ public class ListObservationsEndpoint : EndpointBase
 {
     /// <inheritdoc />
     public override string Name => "ListObservations";
+    
+    /// <inheritdoc />
+    public override string Tag => "Observation";
 
     /// <inheritdoc />
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)

@@ -17,6 +17,9 @@ public class UpdateTrackedResourceEndpoint : EndpointBase
     public override string Name => "UpdateTrackedResource";
 
     /// <inheritdoc />
+    public override string Tag => "TrackedResource";
+    
+    /// <inheritdoc />
     protected override RouteHandlerBuilder MapEndpointCore(IEndpointRouteBuilder app)
     {
         return app.MapPatch("tracked-resources/{id:guid}", HandleAsync)
