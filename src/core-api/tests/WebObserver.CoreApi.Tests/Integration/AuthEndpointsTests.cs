@@ -32,7 +32,7 @@ public class AuthEndpointsTests : IClassFixture<CoreApiFactory>
             Password = "password123",
         };
 
-        HttpResponseMessage response = await _client.PostAsJsonAsync("api/v1/auth/signup", request);
+        var response = await _client.PostAsJsonAsync("api/v1/auth/signup", request);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
@@ -48,7 +48,7 @@ public class AuthEndpointsTests : IClassFixture<CoreApiFactory>
         };
 
         await _client.PostAsJsonAsync("api/v1/auth/signup", request);
-        HttpResponseMessage response = await _client.PostAsJsonAsync("api/v1/auth/signup", request);
+        var response = await _client.PostAsJsonAsync("api/v1/auth/signup", request);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
@@ -63,10 +63,10 @@ public class AuthEndpointsTests : IClassFixture<CoreApiFactory>
             Password = "short",
         };
 
-        HttpResponseMessage response = await _client.PostAsJsonAsync("api/v1/auth/signup", request);
+        var response = await _client.PostAsJsonAsync("api/v1/auth/signup", request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        ValidationProblemDetails? problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
         Assert.NotNull(problem);
         Assert.True(problem!.Errors.Count > 0);
     }
@@ -83,10 +83,10 @@ public class AuthEndpointsTests : IClassFixture<CoreApiFactory>
         await _client.PostAsJsonAsync("api/v1/auth/signup", signUp);
 
         var signIn = new SignInRequest { Email = signUp.Email, Password = signUp.Password };
-        HttpResponseMessage response = await _client.PostAsJsonAsync("api/v1/auth/signin", signIn);
+        var response = await _client.PostAsJsonAsync("api/v1/auth/signin", signIn);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        SignInResponse? content = await response.Content.ReadFromJsonAsync<SignInResponse>();
+        var content = await response.Content.ReadFromJsonAsync<SignInResponse>();
         Assert.NotNull(content);
         Assert.False(string.IsNullOrWhiteSpace(content!.AccessToken));
     }
@@ -103,7 +103,7 @@ public class AuthEndpointsTests : IClassFixture<CoreApiFactory>
         await _client.PostAsJsonAsync("api/v1/auth/signup", signUp);
 
         var signIn = new SignInRequest { Email = signUp.Email, Password = "wrong-password" };
-        HttpResponseMessage response = await _client.PostAsJsonAsync("api/v1/auth/signin", signIn);
+        var response = await _client.PostAsJsonAsync("api/v1/auth/signin", signIn);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -111,7 +111,7 @@ public class AuthEndpointsTests : IClassFixture<CoreApiFactory>
     [Fact]
     public async Task Templates_WithoutToken_ReturnsUnauthorized()
     {
-        HttpResponseMessage response = await _client.GetAsync("api/v1/templates");
+        var response = await _client.GetAsync("api/v1/templates");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -126,19 +126,19 @@ public class AuthEndpointsTests : IClassFixture<CoreApiFactory>
             Password = "password123",
         };
         await _client.PostAsJsonAsync("api/v1/auth/signup", signUp);
-        HttpResponseMessage signInResponse = await _client.PostAsJsonAsync(
+        var signInResponse = await _client.PostAsJsonAsync(
             "api/v1/auth/signin",
             new SignInRequest { Email = signUp.Email, Password = signUp.Password });
-        SignInResponse? signIn = await signInResponse.Content.ReadFromJsonAsync<SignInResponse>();
+        var signIn = await signInResponse.Content.ReadFromJsonAsync<SignInResponse>();
 
         _client.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", signIn!.AccessToken);
-        HttpResponseMessage response = await _client.GetAsync("api/v1/templates");
+        var response = await _client.GetAsync("api/v1/templates");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        GetTemplatesResponse? content = await response.Content.ReadFromJsonAsync<GetTemplatesResponse>();
+        var content = await response.Content.ReadFromJsonAsync<GetTemplatesResponse>();
         Assert.NotNull(content);
-        TemplateResponse template = Assert.Single(content!.Templates);
+        var template = Assert.Single(content!.Templates);
         Assert.Equal(1, template.Id);
         Assert.Equal("Файл в интернете", template.Name);
         Assert.Equal("file", template.Discriminator);

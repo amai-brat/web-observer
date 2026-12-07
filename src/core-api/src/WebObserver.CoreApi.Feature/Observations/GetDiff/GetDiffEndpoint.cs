@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
-using WebObserver.CoreApi.Core.Entities;
 using WebObserver.CoreApi.Feature.Abstractions;
 
 namespace WebObserver.CoreApi.Feature.Observations.GetDiff;
@@ -43,7 +42,7 @@ public class GetDiffEndpoint : EndpointBase
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
-        bool resourceExists = await dbContext.TrackedResources
+        var resourceExists = await dbContext.TrackedResources
             .AsNoTracking()
             .AnyAsync(r => r.Id == id && r.UserId == currentUser.Id && !r.IsDeleted, cancellationToken);
         if (!resourceExists)
@@ -54,7 +53,7 @@ public class GetDiffEndpoint : EndpointBase
                 detail: $"Отслеживаемый ресурс с идентификатором {id} не найден.");
         }
 
-        bool observationExists = await dbContext.Observations
+        var observationExists = await dbContext.Observations
             .AsNoTracking()
             .AnyAsync(o => o.Id == observationId && o.TrackedResourceId == id, cancellationToken);
         if (!observationExists)
@@ -65,7 +64,7 @@ public class GetDiffEndpoint : EndpointBase
                 detail: $"Наблюдение с идентификатором {observationId} не найдено.");
         }
 
-        Diff? diff = await dbContext.Diffs
+        var diff = await dbContext.Diffs
             .AsNoTracking()
             .FirstOrDefaultAsync(d => d.SecondObservationId == observationId, cancellationToken);
         if (diff is null)

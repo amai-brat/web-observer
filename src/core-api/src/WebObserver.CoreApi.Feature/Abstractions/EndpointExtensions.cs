@@ -15,14 +15,13 @@ public static class EndpointExtensions
     /// <returns>Коллекция сервисов.</returns>
     public static IServiceCollection AddEndpoints(this IServiceCollection services, Assembly assembly)
     {
-        Type[] endpointTypes = assembly
+        var endpointTypes = assembly
             .GetTypes()
             .Where(t => t is { IsAbstract: false, IsClass: true } && t.IsSubclassOf(typeof(EndpointBase)))
             .ToArray();
 
-        foreach (Type type in endpointTypes)
+        foreach (var type in endpointTypes)
         {
-            // AddSingleton, а не TryAddSingleton: несколько реализаций одного типа должны сосуществовать.
             services.AddSingleton(typeof(EndpointBase), type);
         }
 
@@ -37,8 +36,8 @@ public static class EndpointExtensions
     /// <returns>Построитель маршрутов.</returns>
     public static IEndpointRouteBuilder MapEndpoints(this IEndpointRouteBuilder app, IServiceProvider services)
     {
-        RouteGroupBuilder group = app.MapGroup("api/v1").RequireAuthorization();
-        foreach (EndpointBase endpoint in services.GetServices<EndpointBase>())
+        var group = app.MapGroup("api/v1").RequireAuthorization();
+        foreach (var endpoint in services.GetServices<EndpointBase>())
         {
             endpoint.MapEndpoint(group);
         }

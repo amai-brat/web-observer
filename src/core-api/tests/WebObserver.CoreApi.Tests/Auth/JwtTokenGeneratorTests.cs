@@ -21,7 +21,7 @@ public class JwtTokenGeneratorTests
     [Fact]
     public void GenerateToken_ReturnsReadableJwt()
     {
-        string token = _generator.GenerateToken(Guid.CreateVersion7(), "Иван", "ivan@example.com");
+        var token = _generator.GenerateToken(Guid.CreateVersion7(), "Иван", "ivan@example.com");
 
         var handler = new JwtSecurityTokenHandler();
         Assert.True(handler.CanReadToken(token));
@@ -30,10 +30,10 @@ public class JwtTokenGeneratorTests
     [Fact]
     public void GenerateToken_ContainsExpectedClaims()
     {
-        Guid userId = Guid.CreateVersion7();
-        string token = _generator.GenerateToken(userId, "Иван", "ivan@example.com");
+        var userId = Guid.CreateVersion7();
+        var token = _generator.GenerateToken(userId, "Иван", "ivan@example.com");
 
-        JwtSecurityToken jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
 
         Assert.Equal(userId.ToString(), jwt.Subject);
         Assert.Contains(jwt.Claims, c => c.Type == ClaimTypes.Name && c.Value == "Иван");
@@ -44,9 +44,9 @@ public class JwtTokenGeneratorTests
     [Fact]
     public void GenerateToken_UsesConfiguredIssuerAndAudience()
     {
-        string token = _generator.GenerateToken(Guid.CreateVersion7(), "Иван", "ivan@example.com");
+        var token = _generator.GenerateToken(Guid.CreateVersion7(), "Иван", "ivan@example.com");
 
-        JwtSecurityToken jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
 
         Assert.Equal("test-issuer", jwt.Issuer);
         Assert.Contains("test-audience", jwt.Audiences);
@@ -55,9 +55,9 @@ public class JwtTokenGeneratorTests
     [Fact]
     public void GenerateToken_ExpiresAfterConfiguredLifetime()
     {
-        string token = _generator.GenerateToken(Guid.CreateVersion7(), "Иван", "ivan@example.com");
+        var token = _generator.GenerateToken(Guid.CreateVersion7(), "Иван", "ivan@example.com");
 
-        JwtSecurityToken jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
 
         Assert.True(jwt.ValidTo > DateTime.UtcNow.AddMinutes(29));
         Assert.True(jwt.ValidTo < DateTime.UtcNow.AddMinutes(31));

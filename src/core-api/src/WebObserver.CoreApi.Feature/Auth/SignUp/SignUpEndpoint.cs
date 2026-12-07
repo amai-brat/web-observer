@@ -45,7 +45,7 @@ public class SignUpEndpoint : EndpointBase
         [FromServices] IPasswordHasher passwordHasher,
         CancellationToken cancellationToken)
     {
-        bool emailExists = await dbContext.Users
+        var emailExists = await dbContext.Users
             .AnyAsync(u => u.Email == request.Email, cancellationToken);
         if (emailExists)
         {

@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
-using WebObserver.CoreApi.Core.Entities;
 using WebObserver.CoreApi.Feature.Abstractions;
 
 namespace WebObserver.CoreApi.Feature.Auth.SignIn;
@@ -47,7 +46,7 @@ public class SignInEndpoint : EndpointBase
         [FromServices] IJwtTokenGenerator tokenGenerator,
         CancellationToken cancellationToken)
     {
-        User? user = await dbContext.Users
+        var user = await dbContext.Users
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Email == request.Email, cancellationToken);
         if (user is null || !passwordHasher.Verify(request.Password, user.Password))
@@ -58,7 +57,7 @@ public class SignInEndpoint : EndpointBase
                 detail: "Неверный email или пароль.");
         }
 
-        string token = tokenGenerator.GenerateToken(user.Id, user.Name, user.Email);
+        var token = tokenGenerator.GenerateToken(user.Id, user.Name, user.Email);
         return TypedResults.Ok(new SignInResponse { AccessToken = token });
     }
 }

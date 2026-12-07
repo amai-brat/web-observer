@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
-using WebObserver.CoreApi.Core.Entities;
 using WebObserver.CoreApi.Feature.Abstractions;
 
 namespace WebObserver.CoreApi.Feature.Observations.List;
@@ -45,7 +44,7 @@ public class ListObservationsEndpoint : EndpointBase
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
-        bool resourceExists = await dbContext.TrackedResources
+        var resourceExists = await dbContext.TrackedResources
             .AsNoTracking()
             .AnyAsync(r => r.Id == id && r.UserId == currentUser.Id && !r.IsDeleted, cancellationToken);
         if (!resourceExists)
@@ -56,15 +55,15 @@ public class ListObservationsEndpoint : EndpointBase
                 detail: $"Отслеживаемый ресурс с идентификатором {id} не найден.");
         }
 
-        IQueryable<Observation> query = dbContext.Observations
+        var query = dbContext.Observations
             .AsNoTracking()
             .Where(o => o.TrackedResourceId == id);
 
-        int totalCount = await query.CountAsync(cancellationToken);
+        var totalCount = await query.CountAsync(cancellationToken);
 
         // Сортировка по Id, а не по OccuredAt: Guid v7 время-упорядочен, поэтому порядок совпадает
         // с хронологическим, и сортировка работает одинаково в PostgreSQL и SQLite.
-        List<ObservationListItem> items = await query
+        var items = await query
             .OrderByDescending(o => o.Id)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)

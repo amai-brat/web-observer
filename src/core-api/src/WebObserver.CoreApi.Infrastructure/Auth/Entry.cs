@@ -17,7 +17,7 @@ public static class Entry
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        JwtOptions jwtOptions = configuration
+        var jwtOptions = configuration
             .GetSection(JwtOptions.SectionName)
             .Get<JwtOptions>() ?? throw new InvalidOperationException($"Section '{JwtOptions.SectionName}' is not configured.");
 

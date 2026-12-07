@@ -53,7 +53,7 @@ public class CoreApiFactory : WebApplicationFactory<Program>
     {
         _connection.Open();
 
-        using IServiceScope scope = Services.CreateScope();
+        using var scope = Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<WriteDbContext>().Database.EnsureCreated();
     }
 

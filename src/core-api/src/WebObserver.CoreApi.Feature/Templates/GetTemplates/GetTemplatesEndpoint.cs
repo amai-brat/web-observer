@@ -35,7 +35,7 @@ public class GetTemplatesEndpoint : EndpointBase
         [FromServices] IReadDbContext dbContext,
         CancellationToken cancellationToken)
     {
-        List<TemplateResponse> templates = await dbContext.Templates
+        var templates = await dbContext.Templates
             .AsNoTracking()
             .OrderBy(t => t.Id)
             .Select(t => new TemplateResponse

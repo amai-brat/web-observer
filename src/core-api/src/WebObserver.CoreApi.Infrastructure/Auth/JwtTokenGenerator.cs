@@ -13,7 +13,7 @@ public class JwtTokenGenerator(IOptions<JwtOptions> options) : IJwtTokenGenerato
     /// <inheritdoc />
     public string GenerateToken(Guid userId, string name, string email)
     {
-        JwtOptions jwt = options.Value;
+        var jwt = options.Value;
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
@@ -26,7 +26,7 @@ public class JwtTokenGenerator(IOptions<JwtOptions> options) : IJwtTokenGenerato
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SecretKey)),
             SecurityAlgorithms.HmacSha256);
 
-        DateTime now = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
         var token = new JwtSecurityToken(
             issuer: jwt.Issuer,
             audience: jwt.Audience,

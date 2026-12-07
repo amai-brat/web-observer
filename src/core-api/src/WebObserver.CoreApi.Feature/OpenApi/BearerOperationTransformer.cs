@@ -21,8 +21,8 @@ public class BearerOperationTransformer : IOpenApiOperationTransformer
         OpenApiOperationTransformerContext context,
         CancellationToken cancellationToken)
     {
-        IEnumerable<IAuthorizeData> authorizeAttributes = context.Description.ActionDescriptor.EndpointMetadata.OfType<IAuthorizeData>();
-        bool allowAnonymous = context.Description.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any();
+        var authorizeAttributes = context.Description.ActionDescriptor.EndpointMetadata.OfType<IAuthorizeData>();
+        var allowAnonymous = context.Description.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any();
         if (!authorizeAttributes.Any() || allowAnonymous)
         {
             return Task.CompletedTask;
@@ -31,9 +31,8 @@ public class BearerOperationTransformer : IOpenApiOperationTransformer
         operation.Security ??= new List<OpenApiSecurityRequirement>();
         operation.Security.Add(new OpenApiSecurityRequirement
         {
-    [new OpenApiSecuritySchemeReference(
-        BearerSecuritySchemeTransformer.SchemeName,
-        hostDocument: null)] = [],
+            [new OpenApiSecuritySchemeReference(BearerSecuritySchemeTransformer.SchemeName,
+                hostDocument: null)] = [],
         });
 
         return Task.CompletedTask;

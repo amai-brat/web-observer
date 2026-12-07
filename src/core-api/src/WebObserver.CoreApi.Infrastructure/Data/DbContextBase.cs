@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using WebObserver.CoreApi.Core.Entities;
 
@@ -61,9 +60,9 @@ public abstract class DbContextBase(DbContextOptions options) : DbContext(option
     /// </summary>
     private static void MapJsonColumnsAsText(ModelBuilder modelBuilder)
     {
-        foreach (IMutableEntityType entityType in modelBuilder.Model.GetEntityTypes())
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
-            foreach (IMutableProperty property in entityType.GetProperties())
+            foreach (var property in entityType.GetProperties())
             {
                 if (property.GetColumnType() != "jsonb")
                 {

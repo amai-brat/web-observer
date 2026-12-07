@@ -44,7 +44,7 @@ public class CreateTrackedResourceEndpoint : EndpointBase
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
-        Template? template = await dbContext.Templates
+        var template = await dbContext.Templates
             .AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == request.TemplateId, cancellationToken);
         if (template is null)

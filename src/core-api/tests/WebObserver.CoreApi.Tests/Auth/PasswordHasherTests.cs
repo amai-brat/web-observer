@@ -11,26 +11,26 @@ public class PasswordHasherTests
     [Fact]
     public void Hash_ReturnsThreeParts()
     {
-        string hash = _hasher.Hash("password123");
+        var hash = _hasher.Hash("password123");
 
-        string[] parts = hash.Split('.');
+        var parts = hash.Split('.');
         Assert.Equal(3, parts.Length);
     }
 
     [Fact]
     public void Hash_UsesExpectedIterations()
     {
-        string hash = _hasher.Hash("password123");
+        var hash = _hasher.Hash("password123");
 
-        string iterations = hash.Split('.')[0];
+        var iterations = hash.Split('.')[0];
         Assert.Equal("100000", iterations);
     }
 
     [Fact]
     public void Hash_ProducesDifferentHashesForSamePassword()
     {
-        string first = _hasher.Hash("password123");
-        string second = _hasher.Hash("password123");
+        var first = _hasher.Hash("password123");
+        var second = _hasher.Hash("password123");
 
         Assert.NotEqual(first, second);
     }
@@ -38,7 +38,7 @@ public class PasswordHasherTests
     [Fact]
     public void Verify_WithCorrectPassword_ReturnsTrue()
     {
-        string hash = _hasher.Hash("password123");
+        var hash = _hasher.Hash("password123");
 
         Assert.True(_hasher.Verify("password123", hash));
     }
@@ -46,7 +46,7 @@ public class PasswordHasherTests
     [Fact]
     public void Verify_WithWrongPassword_ReturnsFalse()
     {
-        string hash = _hasher.Hash("password123");
+        var hash = _hasher.Hash("password123");
 
         Assert.False(_hasher.Verify("wrong-password", hash));
     }

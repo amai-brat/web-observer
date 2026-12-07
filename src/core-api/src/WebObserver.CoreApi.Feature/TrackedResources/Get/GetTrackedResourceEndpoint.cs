@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Feature.Abstractions;
-using WebObserver.CoreApi.Core.Entities;
 
 namespace WebObserver.CoreApi.Feature.TrackedResources.Get;
 
@@ -41,7 +40,7 @@ public class GetTrackedResourceEndpoint : EndpointBase
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
-        TrackedResource? resource = await dbContext.TrackedResources
+        var resource = await dbContext.TrackedResources
             .AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == id && r.UserId == currentUser.Id && !r.IsDeleted, cancellationToken);
         if (resource is null)

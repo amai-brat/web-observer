@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Feature.Abstractions;
-using WebObserver.CoreApi.Core.Entities;
 
 namespace WebObserver.CoreApi.Feature.TrackedResources.List;
 
@@ -42,15 +41,15 @@ public class ListTrackedResourcesEndpoint : EndpointBase
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
-        IQueryable<TrackedResource> query = dbContext.TrackedResources
+        var query = dbContext.TrackedResources
             .AsNoTracking()
             .Where(r => r.UserId == currentUser.Id && !r.IsDeleted);
 
-        int totalCount = await query.CountAsync(cancellationToken);
+        var totalCount = await query.CountAsync(cancellationToken);
 
         // Сортировка по Id, а не по StartedAt: Guid v7 время-упорядочен, поэтому порядок совпадает
         // с хронологическим, и сортировка работает одинаково в PostgreSQL и SQLite.
-        List<TrackedResourceListItem> items = await query
+        var items = await query
             .OrderByDescending(r => r.Id)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)

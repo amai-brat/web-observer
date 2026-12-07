@@ -7,16 +7,9 @@ namespace WebObserver.CoreApi.Feature.Abstractions;
 /// Endpoint-фильтр, валидирующий аргумент запроса типа <typeparamref name="TRequest"/>.
 /// </summary>
 /// <typeparam name="TRequest">Тип запроса, подлежащего валидации.</typeparam>
-public class ValidationFilter<TRequest> : IEndpointFilter
+public class ValidationFilter<TRequest>(IValidator<TRequest> validator) : IEndpointFilter
     where TRequest : class
 {
-    private readonly IValidator<TRequest> _validator;
-
-    public ValidationFilter(IValidator<TRequest> validator)
-    {
-        _validator = validator;
-    }
-
     /// <summary>
     /// Валидирует аргумент запроса и передаёт управление следующему фильтру.
     /// </summary>
@@ -27,13 +20,13 @@ public class ValidationFilter<TRequest> : IEndpointFilter
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
-        TRequest? request = context.Arguments.OfType<TRequest>().FirstOrDefault();
+        var request = context.Arguments.OfType<TRequest>().FirstOrDefault();
         if (request is null)
         {
             return await next(context);
         }
 
-        FluentValidation.Results.ValidationResult result = await _validator.ValidateAsync(request, context.HttpContext.RequestAborted);
+        var result = await validator.ValidateAsync(request, context.HttpContext.RequestAborted);
         if (result.IsValid)
         {
             return await next(context);

@@ -13,7 +13,7 @@ public class S3Storage : IS3Storage
 
     public S3Storage(IOptions<S3Options> options)
     {
-        S3Options s3 = options.Value;
+        var s3 = options.Value;
         _bucket = s3.Bucket;
         _client = new AmazonS3Client(
             s3.AccessKey,
@@ -28,7 +28,7 @@ public class S3Storage : IS3Storage
     /// <inheritdoc />
     public async Task<Stream> GetAsync(string objectKey, CancellationToken cancellationToken = default)
     {
-        GetObjectResponse response = await _client.GetObjectAsync(
+        var response = await _client.GetObjectAsync(
             new GetObjectRequest
             {
                 BucketName = _bucket,

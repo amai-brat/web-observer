@@ -1,4 +1,3 @@
-using System.Reflection;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using WebObserver.CoreApi.Feature.Abstractions;
@@ -15,7 +14,7 @@ public static class Entry
     /// <returns>Коллекция сервисов.</returns>
     public static IServiceCollection AddFeatures(this IServiceCollection services)
     {
-        Assembly assembly = typeof(Entry).Assembly;
+        var assembly = typeof(Entry).Assembly;
 
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
         services.AddEndpoints(assembly);

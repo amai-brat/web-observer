@@ -13,9 +13,9 @@ public class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
     {
         get
         {
-            string? value = accessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? accessor.HttpContext?.User.FindFirstValue("sub");
-            return Guid.TryParse(value, out Guid id) ? id : Guid.Empty;
+            var value = accessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                        ?? accessor.HttpContext?.User.FindFirstValue("sub");
+            return Guid.TryParse(value, out var id) ? id : Guid.Empty;
         }
     }
 }

@@ -20,7 +20,7 @@ public abstract class EndpointBase
     /// <returns>Построитель маршрута endpoint'а.</returns>
     public RouteHandlerBuilder MapEndpoint(IEndpointRouteBuilder app)
     {
-        RouteHandlerBuilder builder = MapEndpointCore(app);
+        var builder = MapEndpointCore(app);
         builder.WithName(Name);
         return builder;
     }

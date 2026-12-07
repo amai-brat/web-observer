@@ -14,21 +14,21 @@ public class PasswordHasher : IPasswordHasher
     /// <inheritdoc />
     public string Hash(string password)
     {
-        byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
-        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, HashSize);
+        var salt = RandomNumberGenerator.GetBytes(SaltSize);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, HashSize);
         return $"{Iterations}{Separator}{Convert.ToBase64String(salt)}{Separator}{Convert.ToBase64String(hash)}";
     }
 
     /// <inheritdoc />
     public bool Verify(string password, string hash)
     {
-        string[] parts = hash.Split(Separator);
+        var parts = hash.Split(Separator);
         if (parts.Length != 3)
         {
             return false;
         }
 
-        if (!int.TryParse(parts[0], out int iterations))
+        if (!int.TryParse(parts[0], out var iterations))
         {
             return false;
         }
@@ -45,7 +45,7 @@ public class PasswordHasher : IPasswordHasher
             return false;
         }
 
-        byte[] actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, expected.Length);
+        var actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, expected.Length);
         return CryptographicOperations.FixedTimeEquals(actual, expected);
     }
 }

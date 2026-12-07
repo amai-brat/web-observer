@@ -47,7 +47,7 @@ public class GetSnapshotEndpoint : EndpointBase
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
-        bool resourceExists = await dbContext.TrackedResources
+        var resourceExists = await dbContext.TrackedResources
             .AsNoTracking()
             .AnyAsync(r => r.Id == id && r.UserId == currentUser.Id && !r.IsDeleted, cancellationToken);
         if (!resourceExists)
@@ -83,11 +83,11 @@ public class GetSnapshotEndpoint : EndpointBase
 
         if (snapshot.Length > InlineContentLimitBytes)
         {
-            Stream content = await storage.GetAsync(snapshot.ObjectKey, cancellationToken);
+            var content = await storage.GetAsync(snapshot.ObjectKey, cancellationToken);
             return TypedResults.File(content, "application/octet-stream", $"snapshot-{observationId}");
         }
 
-        await using Stream stream = await storage.GetAsync(snapshot.ObjectKey, cancellationToken);
+        await using var stream = await storage.GetAsync(snapshot.ObjectKey, cancellationToken);
         using MemoryStream buffer = new();
         await stream.CopyToAsync(buffer, cancellationToken);
 
