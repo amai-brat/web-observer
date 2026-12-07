@@ -31,7 +31,7 @@ public class CreateTrackedResourceEndpoint : EndpointBase
     }
 
     /// <summary>
-    /// Создаёт отслеживаемый ресурс по шаблону.
+    /// Создать отслеживаемый ресурс по шаблону.
     /// </summary>
     /// <param name="request">Запрос на создание отслеживаемого ресурса.</param>
     /// <param name="templates">Репозиторий чтения шаблонов.</param>

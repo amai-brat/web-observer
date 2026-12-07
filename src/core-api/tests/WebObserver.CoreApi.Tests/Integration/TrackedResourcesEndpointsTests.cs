@@ -26,7 +26,7 @@ public class TrackedResourcesEndpointsTests : IClassFixture<CoreApiFactory>
     }
 
     /// <summary>
-    /// Регистрирует пользователя и возвращает клиент с Bearer-токеном.
+    /// Зарегистрировать пользователя и вернуть клиент с Bearer-токеном.
     /// </summary>
     private async Task<HttpClient> CreateAuthorizedClientAsync(string email)
     {

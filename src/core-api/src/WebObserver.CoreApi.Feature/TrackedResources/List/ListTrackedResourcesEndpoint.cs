@@ -28,7 +28,7 @@ public class ListTrackedResourcesEndpoint : EndpointBase
     }
 
     /// <summary>
-    /// Возвращает страницу списка отслеживаемых ресурсов текущего пользователя.
+    /// Вернуть страницу списка отслеживаемых ресурсов текущего пользователя.
     /// </summary>
     /// <param name="request">Параметры пагинации.</param>
     /// <param name="trackedResources">Репозиторий чтения отслеживаемых ресурсов.</param>

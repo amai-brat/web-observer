@@ -8,7 +8,7 @@ namespace WebObserver.CoreApi.Feature.Abstractions;
 public static class EndpointExtensions
 {
     /// <summary>
-    /// Регистрирует все наследники <see cref="EndpointBase"/> из сборки как синглтоны.
+    /// Зарегистрировать все наследники <see cref="EndpointBase"/> из сборки как синглтоны.
     /// </summary>
     /// <param name="services">Коллекция сервисов.</param>
     /// <param name="assembly">Сборка, содержащая endpoint'ы.</param>
@@ -29,7 +29,7 @@ public static class EndpointExtensions
     }
 
     /// <summary>
-    /// Регистрирует все endpoint'ы в группе <c>api/v1</c> с обязательной авторизацией.
+    /// Зарегистрировать все endpoint'ы в группе <c>api/v1</c> с обязательной авторизацией.
     /// </summary>
     /// <param name="app">Построитель маршрутов.</param>
     /// <param name="services">Провайдер сервисов.</param>

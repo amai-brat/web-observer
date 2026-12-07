@@ -6,7 +6,7 @@ namespace WebObserver.CoreApi.Core.Abstractions;
 public interface IJwtTokenGenerator
 {
     /// <summary>
-    /// Создаёт access-токен для указанного пользователя.
+    /// Создать access-токен для пользователя.
     /// </summary>
     /// <param name="userId">Идентификатор пользователя.</param>
     /// <param name="name">Имя пользователя.</param>

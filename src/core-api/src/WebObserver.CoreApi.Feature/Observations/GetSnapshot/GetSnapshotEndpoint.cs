@@ -30,7 +30,7 @@ public class GetSnapshotEndpoint : EndpointBase
     }
 
     /// <summary>
-    /// Возвращает снимок наблюдения.
+    /// Вернуть снимок наблюдения.
     /// </summary>
     /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
     /// <param name="observationId">Идентификатор наблюдения.</param>

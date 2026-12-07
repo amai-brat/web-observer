@@ -10,7 +10,7 @@ namespace WebObserver.CoreApi.Infrastructure.Data;
 public static class Entry
 {
     /// <summary>
-    /// Регистрирует контексты чтения и записи на PostgreSQL.
+    /// Зарегистрировать контексты чтения и записи на PostgreSQL.
     /// </summary>
     public static IServiceCollection AddData(this IServiceCollection services, IConfiguration configuration)
     {

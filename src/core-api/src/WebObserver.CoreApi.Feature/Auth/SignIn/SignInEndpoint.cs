@@ -31,7 +31,7 @@ public class SignInEndpoint : EndpointBase
     }
 
     /// <summary>
-    /// Проверяет учётные данные и выпускает access-токен.
+    /// Проверить учётные данные и выпустить access-токен.
     /// </summary>
     /// <param name="request">Данные для входа.</param>
     /// <param name="users">Репозиторий чтения пользователей.</param>

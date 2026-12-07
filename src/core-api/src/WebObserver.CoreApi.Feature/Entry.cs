@@ -8,7 +8,7 @@ namespace WebObserver.CoreApi.Feature;
 public static class Entry
 {
     /// <summary>
-    /// Регистрирует endpoint'ы, валидаторы и OpenAPI текущего слоя.
+    /// Зарегистрировать endpoint'ы, валидаторы и OpenAPI текущего слоя.
     /// </summary>
     /// <param name="services">Коллекция сервисов.</param>
     /// <returns>Коллекция сервисов.</returns>

@@ -14,7 +14,7 @@ public abstract class EndpointBase
     public abstract string Name { get; }
 
     /// <summary>
-    /// Регистрирует endpoint в маршрутизаторе и присваивает ему имя.
+    /// Зарегистрировать endpoint в маршрутизаторе и присвоить ему имя.
     /// </summary>
     /// <param name="app">Маршрутизатор приложения.</param>
     /// <returns>Построитель маршрута endpoint'а.</returns>
@@ -26,7 +26,7 @@ public abstract class EndpointBase
     }
 
     /// <summary>
-    /// Определяет маршрут, HTTP-метод и обработчик endpoint'а.
+    /// Определить маршрут, HTTP-метод и обработчик endpoint'а.
     /// </summary>
     /// <param name="app">Маршрутизатор приложения.</param>
     /// <returns>Построитель маршрута endpoint'а.</returns>

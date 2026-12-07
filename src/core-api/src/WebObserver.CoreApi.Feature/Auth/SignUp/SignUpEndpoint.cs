@@ -32,7 +32,7 @@ public class SignUpEndpoint : EndpointBase
     }
 
     /// <summary>
-    /// Создаёт пользователя с указанными данными.
+    /// Создать пользователя с указанными данными.
     /// </summary>
     /// <param name="request">Данные для регистрации.</param>
     /// <param name="users">Репозиторий записи пользователей.</param>

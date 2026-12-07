@@ -11,7 +11,7 @@ public class ValidationFilter<TRequest>(IValidator<TRequest> validator) : IEndpo
     where TRequest : class
 {
     /// <summary>
-    /// Валидирует аргумент запроса и передаёт управление следующему фильтру.
+    /// Валидировать аргумент запроса и передать управление следующему фильтру.
     /// </summary>
     /// <param name="context">Контекст вызова endpoint-фильтра.</param>
     /// <param name="next">Следующий фильтр в цепочке.</param>

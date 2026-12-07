@@ -11,7 +11,7 @@ public class BearerSecuritySchemeTransformer : IOpenApiDocumentTransformer
     public const string SchemeName = "Bearer";
 
     /// <summary>
-    /// Добавляет схему безопасности Bearer в документ OpenAPI.
+    /// Добавить схему безопасности Bearer в документ OpenAPI.
     /// </summary>
     /// <param name="document">Документ OpenAPI.</param>
     /// <param name="context">Контекст трансформации документа.</param>

@@ -41,7 +41,7 @@ public class CoreApiFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
-    /// Создаёт схему БД и сидирует шаблоны.
+    /// Создать схему БД и засидировать шаблоны.
     /// </summary>
     public void InitializeDatabase()
     {

@@ -56,7 +56,7 @@ public abstract class DbContextBase(DbContextOptions options) : DbContext(option
     }
 
     /// <summary>
-    /// Заменяет jsonb-колонки на текстовые с JSON-конвертером значений.
+    /// Заменить jsonb-колонки на текстовые с JSON-конвертером значений.
     /// </summary>
     private static void MapJsonColumnsAsText(ModelBuilder modelBuilder)
     {
@@ -76,7 +76,7 @@ public abstract class DbContextBase(DbContextOptions options) : DbContext(option
     }
 
     /// <summary>
-    /// Создаёт JSON-конвертер для указанного типа CLR.
+    /// Создать JSON-конвертер для указанного типа CLR.
     /// </summary>
     private static ValueConverter CreateJsonConverter(Type clrType) =>
         (ValueConverter)typeof(DbContextBase)

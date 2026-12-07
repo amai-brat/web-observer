@@ -6,7 +6,7 @@ namespace WebObserver.CoreApi.Core.Abstractions;
 public interface IS3Storage
 {
     /// <summary>
-    /// Скачивает объект из хранилища.
+    /// Скачать объект из хранилища.
     /// </summary>
     /// <param name="objectKey">Ключ объекта в хранилище.</param>
     /// <param name="cancellationToken">Токен отмены операции.</param>

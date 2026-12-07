@@ -27,7 +27,7 @@ public class GetDiffEndpoint : EndpointBase
     }
 
     /// <summary>
-    /// Возвращает diff наблюдения с предыдущим наблюдением.
+    /// Вернуть diff наблюдения с предыдущим наблюдением.
     /// </summary>
     /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
     /// <param name="observationId">Идентификатор наблюдения.</param>

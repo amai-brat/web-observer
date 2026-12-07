@@ -10,7 +10,7 @@ namespace WebObserver.CoreApi.Feature.OpenApi;
 public class BearerOperationTransformer : IOpenApiOperationTransformer
 {
     /// <summary>
-    /// Добавляет требование безопасности Bearer к операции, если она требует авторизации.
+    /// Добавить требование безопасности Bearer к операции, если она требует авторизации.
     /// </summary>
     /// <param name="operation">Операция OpenAPI.</param>
     /// <param name="context">Контекст трансформации операции.</param>

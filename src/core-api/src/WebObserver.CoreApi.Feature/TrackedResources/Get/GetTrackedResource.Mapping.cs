@@ -8,7 +8,7 @@ namespace WebObserver.CoreApi.Feature.TrackedResources.Get;
 public static class TrackedResourceMapper
 {
     /// <summary>
-    /// Преобразует сущность в полиморфный DTO ответа.
+    /// Преобразовать сущность в полиморфный DTO ответа.
     /// </summary>
     /// <param name="resource">Сущность отслеживаемого ресурса.</param>
     /// <returns>Полиморфный DTO ответа.</returns>

@@ -29,7 +29,7 @@ public class ListObservationsEndpoint : EndpointBase
     }
 
     /// <summary>
-    /// Возвращает страницу списка наблюдений отслеживаемого ресурса.
+    /// Вернуть страницу списка наблюдений отслеживаемого ресурса.
     /// </summary>
     /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
     /// <param name="request">Параметры пагинации.</param>

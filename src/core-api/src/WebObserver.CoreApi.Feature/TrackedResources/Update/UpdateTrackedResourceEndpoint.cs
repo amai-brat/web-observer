@@ -30,7 +30,7 @@ public class UpdateTrackedResourceEndpoint : EndpointBase
     }
 
     /// <summary>
-    /// Обновляет cron-выражение расписания наблюдений отслеживаемого ресурса.
+    /// Обновить cron-выражение расписания наблюдений отслеживаемого ресурса.
     /// </summary>
     /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
     /// <param name="request">Запрос с новым cron-выражением.</param>
