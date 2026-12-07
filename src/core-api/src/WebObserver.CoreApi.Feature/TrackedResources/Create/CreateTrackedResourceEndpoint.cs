@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
+using WebObserver.CoreApi.Core.Abstractions.Repositories;
 using WebObserver.CoreApi.Core.Entities;
 using WebObserver.CoreApi.Feature.Abstractions;
 
@@ -34,19 +34,19 @@ public class CreateTrackedResourceEndpoint : EndpointBase
     /// Создаёт отслеживаемый ресурс по шаблону.
     /// </summary>
     /// <param name="request">Запрос на создание отслеживаемого ресурса.</param>
-    /// <param name="dbContext">Контекст записи в базу данных.</param>
+    /// <param name="templates">Репозиторий чтения шаблонов.</param>
+    /// <param name="trackedResources">Репозиторий записи отслеживаемых ресурсов.</param>
     /// <param name="currentUser">Текущий пользователь.</param>
     /// <param name="cancellationToken">Токен отмены операции.</param>
     /// <returns>Результат операции: 201 с идентификатором созданного ресурса, 404 если шаблон не найден, 400 при несоответствии типа.</returns>
     private static async Task<IResult> HandleAsync(
         [FromBody] CreateTrackedResourceRequest request,
-        [FromServices] IWriteDbContext dbContext,
+        [FromServices] ITemplateReadRepository templates,
+        [FromServices] ITrackedResourceWriteRepository trackedResources,
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
-        var template = await dbContext.Templates
-            .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == request.TemplateId, cancellationToken);
+        var template = await templates.GetByIdAsync(request.TemplateId, cancellationToken);
         if (template is null)
         {
             return TypedResults.Problem(
@@ -76,8 +76,8 @@ public class CreateTrackedResourceEndpoint : EndpointBase
             _ => throw new NotSupportedException($"Тип запроса '{request.GetType().Name}' не поддерживается."),
         };
 
-        dbContext.TrackedResources.Add(resource);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await trackedResources.AddAsync(resource, cancellationToken);
+        await trackedResources.SaveChangesAsync(cancellationToken);
 
         return TypedResults.Created($"/api/v1/tracked-resources/{resource.Id}", new CreateTrackedResourceResponse { Id = resource.Id });
     }

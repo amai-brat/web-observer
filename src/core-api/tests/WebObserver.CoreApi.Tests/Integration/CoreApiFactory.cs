@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Infrastructure.Data;
 
 namespace WebObserver.CoreApi.Tests.Integration;
@@ -31,8 +30,6 @@ public class CoreApiFactory : WebApplicationFactory<Program>
             services.RemoveAll(typeof(IDbContextOptionsConfiguration<ReadDbContext>));
             services.RemoveAll<WriteDbContext>();
             services.RemoveAll<ReadDbContext>();
-            services.RemoveAll<IWriteDbContext>();
-            services.RemoveAll<IReadDbContext>();
             services.RemoveAll<Npgsql.NpgsqlDataSource>();
 
             services.AddDbContext<WriteDbContext>(options => options
@@ -40,9 +37,6 @@ public class CoreApiFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<ReadDbContext>(options => options
                 .UseSqlite(_connection));
-
-            services.AddScoped<IWriteDbContext>(sp => sp.GetRequiredService<WriteDbContext>());
-            services.AddScoped<IReadDbContext>(sp => sp.GetRequiredService<ReadDbContext>());
         });
     }
 

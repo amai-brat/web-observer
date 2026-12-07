@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
+using WebObserver.CoreApi.Core.Abstractions.Repositories;
 using WebObserver.CoreApi.Feature.Abstractions;
 
 namespace WebObserver.CoreApi.Feature.Observations.GetSnapshot;
@@ -34,7 +34,8 @@ public class GetSnapshotEndpoint : EndpointBase
     /// </summary>
     /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
     /// <param name="observationId">Идентификатор наблюдения.</param>
-    /// <param name="dbContext">Контекст чтения базы данных.</param>
+    /// <param name="trackedResources">Репозиторий чтения отслеживаемых ресурсов.</param>
+    /// <param name="snapshots">Репозиторий чтения снимков.</param>
     /// <param name="storage">Хранилище S3.</param>
     /// <param name="currentUser">Текущий пользователь.</param>
     /// <param name="cancellationToken">Токен отмены.</param>
@@ -42,14 +43,13 @@ public class GetSnapshotEndpoint : EndpointBase
     private static async Task<IResult> HandleAsync(
         [FromRoute] Guid id,
         [FromRoute] Guid observationId,
-        [FromServices] IReadDbContext dbContext,
+        [FromServices] ITrackedResourceReadRepository trackedResources,
+        [FromServices] IFileSnapshotReadRepository snapshots,
         [FromServices] IS3Storage storage,
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
-        var resourceExists = await dbContext.TrackedResources
-            .AsNoTracking()
-            .AnyAsync(r => r.Id == id && r.UserId == currentUser.Id && !r.IsDeleted, cancellationToken);
+        var resourceExists = await trackedResources.ExistsOwnedAsync(id, currentUser.Id, cancellationToken);
         if (!resourceExists)
         {
             return TypedResults.Problem(
@@ -60,19 +60,7 @@ public class GetSnapshotEndpoint : EndpointBase
 
         // Снапшот ищется только среди наблюдений проверенного ресурса,
         // иначе по чужому observationId можно получить чужие данные.
-        var snapshot = await dbContext.FileSnapshots
-            .AsNoTracking()
-            .Where(s => s.ObservationId == observationId && s.Observation!.TrackedResourceId == id)
-            .Select(s => new
-            {
-                s.ObservationId,
-                s.Observation!.OccuredAt,
-                s.Etag,
-                s.Sha256Sum,
-                s.Length,
-                s.ObjectKey,
-            })
-            .FirstOrDefaultAsync(cancellationToken);
+        var snapshot = await snapshots.GetForObservationAsync(observationId, id, cancellationToken);
         if (snapshot is null)
         {
             return TypedResults.Problem(

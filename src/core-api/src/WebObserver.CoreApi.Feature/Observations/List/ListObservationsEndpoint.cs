@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
+using WebObserver.CoreApi.Core.Abstractions.Repositories;
 using WebObserver.CoreApi.Feature.Abstractions;
 
 namespace WebObserver.CoreApi.Feature.Observations.List;
@@ -33,20 +33,20 @@ public class ListObservationsEndpoint : EndpointBase
     /// </summary>
     /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
     /// <param name="request">Параметры пагинации.</param>
-    /// <param name="dbContext">Контекст чтения.</param>
+    /// <param name="trackedResources">Репозиторий чтения отслеживаемых ресурсов.</param>
+    /// <param name="observations">Репозиторий чтения наблюдений.</param>
     /// <param name="currentUser">Текущий пользователь.</param>
     /// <param name="cancellationToken">Токен отмены.</param>
     /// <returns>Страница списка наблюдений.</returns>
     private static async Task<IResult> HandleAsync(
         [FromRoute] Guid id,
         [AsParameters] ListObservationsRequest request,
-        [FromServices] IReadDbContext dbContext,
+        [FromServices] ITrackedResourceReadRepository trackedResources,
+        [FromServices] IObservationReadRepository observations,
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
-        var resourceExists = await dbContext.TrackedResources
-            .AsNoTracking()
-            .AnyAsync(r => r.Id == id && r.UserId == currentUser.Id && !r.IsDeleted, cancellationToken);
+        var resourceExists = await trackedResources.ExistsOwnedAsync(id, currentUser.Id, cancellationToken);
         if (!resourceExists)
         {
             return TypedResults.Problem(
@@ -55,18 +55,9 @@ public class ListObservationsEndpoint : EndpointBase
                 detail: $"Отслеживаемый ресурс с идентификатором {id} не найден.");
         }
 
-        var query = dbContext.Observations
-            .AsNoTracking()
-            .Where(o => o.TrackedResourceId == id);
+        var page = await observations.GetPageForTrackedResourceAsync(id, request.Page, request.PageSize, cancellationToken);
 
-        var totalCount = await query.CountAsync(cancellationToken);
-
-        // Сортировка по Id, а не по OccuredAt: Guid v7 время-упорядочен, поэтому порядок совпадает
-        // с хронологическим, и сортировка работает одинаково в PostgreSQL и SQLite.
-        var items = await query
-            .OrderByDescending(o => o.Id)
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
+        var items = page.Items
             .Select(o => new ObservationListItem
             {
                 Id = o.Id,
@@ -74,14 +65,14 @@ public class ListObservationsEndpoint : EndpointBase
                 SnapshotSummary = o.SnapshotSummary,
                 DiffSummary = o.DiffSummary,
             })
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         return TypedResults.Ok(new ListObservationsResponse
         {
             Items = items,
             Page = request.Page,
             PageSize = request.PageSize,
-            TotalCount = totalCount,
+            TotalCount = page.TotalCount,
         });
     }
 }

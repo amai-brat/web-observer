@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
+using WebObserver.CoreApi.Core.Abstractions.Repositories;
 using WebObserver.CoreApi.Feature.Abstractions;
 
 namespace WebObserver.CoreApi.Feature.Observations.GetDiff;
@@ -31,20 +31,22 @@ public class GetDiffEndpoint : EndpointBase
     /// </summary>
     /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
     /// <param name="observationId">Идентификатор наблюдения.</param>
-    /// <param name="dbContext">Контекст чтения базы данных.</param>
+    /// <param name="trackedResources">Репозиторий чтения отслеживаемых ресурсов.</param>
+    /// <param name="observations">Репозиторий чтения наблюдений.</param>
+    /// <param name="diffs">Репозиторий чтения diff.</param>
     /// <param name="currentUser">Текущий пользователь.</param>
     /// <param name="cancellationToken">Токен отмены.</param>
     /// <returns>Diff наблюдения.</returns>
     private static async Task<IResult> HandleAsync(
         [FromRoute] Guid id,
         [FromRoute] Guid observationId,
-        [FromServices] IReadDbContext dbContext,
+        [FromServices] ITrackedResourceReadRepository trackedResources,
+        [FromServices] IObservationReadRepository observations,
+        [FromServices] IDiffReadRepository diffs,
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
-        var resourceExists = await dbContext.TrackedResources
-            .AsNoTracking()
-            .AnyAsync(r => r.Id == id && r.UserId == currentUser.Id && !r.IsDeleted, cancellationToken);
+        var resourceExists = await trackedResources.ExistsOwnedAsync(id, currentUser.Id, cancellationToken);
         if (!resourceExists)
         {
             return TypedResults.Problem(
@@ -53,9 +55,7 @@ public class GetDiffEndpoint : EndpointBase
                 detail: $"Отслеживаемый ресурс с идентификатором {id} не найден.");
         }
 
-        var observationExists = await dbContext.Observations
-            .AsNoTracking()
-            .AnyAsync(o => o.Id == observationId && o.TrackedResourceId == id, cancellationToken);
+        var observationExists = await observations.ExistsForTrackedResourceAsync(observationId, id, cancellationToken);
         if (!observationExists)
         {
             return TypedResults.Problem(
@@ -64,9 +64,7 @@ public class GetDiffEndpoint : EndpointBase
                 detail: $"Наблюдение с идентификатором {observationId} не найдено.");
         }
 
-        var diff = await dbContext.Diffs
-            .AsNoTracking()
-            .FirstOrDefaultAsync(d => d.SecondObservationId == observationId, cancellationToken);
+        var diff = await diffs.GetByObservationAsync(observationId, cancellationToken);
         if (diff is null)
         {
             return TypedResults.Problem(

@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
+using WebObserver.CoreApi.Core.Abstractions.Repositories;
 using WebObserver.CoreApi.Feature.Abstractions;
 
 namespace WebObserver.CoreApi.Feature.TrackedResources.Delete;
@@ -30,18 +30,17 @@ public class DeleteTrackedResourceEndpoint : EndpointBase
     /// Выполняет мягкое удаление отслеживаемого ресурса текущего пользователя.
     /// </summary>
     /// <param name="id">Идентификатор отслеживаемого ресурса.</param>
-    /// <param name="dbContext">Контекст записи в базу данных.</param>
+    /// <param name="trackedResources">Репозиторий записи отслеживаемых ресурсов.</param>
     /// <param name="currentUser">Текущий пользователь.</param>
     /// <param name="cancellationToken">Токен отмены операции.</param>
     /// <returns>Результат операции: 204 при успехе, 404 если ресурс не найден.</returns>
     private static async Task<IResult> HandleAsync(
         [FromRoute] Guid id,
-        [FromServices] IWriteDbContext dbContext,
+        [FromServices] ITrackedResourceWriteRepository trackedResources,
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
-        var resource = await dbContext.TrackedResources
-            .FirstOrDefaultAsync(r => r.Id == id && r.UserId == currentUser.Id && !r.IsDeleted, cancellationToken);
+        var resource = await trackedResources.GetOwnedAsync(id, currentUser.Id, cancellationToken);
         if (resource is null)
         {
             return TypedResults.Problem(
@@ -52,7 +51,7 @@ public class DeleteTrackedResourceEndpoint : EndpointBase
 
         resource.IsDeleted = true;
         resource.EndedAt = DateTimeOffset.UtcNow;
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await trackedResources.SaveChangesAsync(cancellationToken);
 
         return TypedResults.NoContent();
     }

@@ -2,8 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
-using WebObserver.CoreApi.Core.Abstractions;
+using WebObserver.CoreApi.Core.Abstractions.Repositories;
 using WebObserver.CoreApi.Feature.Abstractions;
 
 namespace WebObserver.CoreApi.Feature.Templates.GetTemplates;
@@ -28,16 +27,16 @@ public class GetTemplatesEndpoint : EndpointBase
     /// <summary>
     /// Получить список шаблонов отслеживания.
     /// </summary>
-    /// <param name="dbContext">Контекст чтения базы данных.</param>
+    /// <param name="templates">Репозиторий чтения шаблонов.</param>
     /// <param name="cancellationToken">Токен отмены операции.</param>
     /// <returns>Список шаблонов отслеживания.</returns>
     private static async Task<IResult> HandleAsync(
-        [FromServices] IReadDbContext dbContext,
+        [FromServices] ITemplateReadRepository templates,
         CancellationToken cancellationToken)
     {
-        var templates = await dbContext.Templates
-            .AsNoTracking()
-            .OrderBy(t => t.Id)
+        var allTemplates = await templates.GetAllAsync(cancellationToken);
+
+        var response = allTemplates
             .Select(t => new TemplateResponse
             {
                 Id = t.Id,
@@ -46,8 +45,8 @@ public class GetTemplatesEndpoint : EndpointBase
                 SupportsStorage = t.SupportsStorage,
                 Discriminator = t.Discriminator,
             })
-            .ToListAsync(cancellationToken);
+            .ToList();
 
-        return TypedResults.Ok(new GetTemplatesResponse { Templates = templates });
+        return TypedResults.Ok(new GetTemplatesResponse { Templates = response });
     }
 }

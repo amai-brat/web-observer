@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
 using WebObserver.CoreApi.Core.Abstractions;
+using WebObserver.CoreApi.Core.Abstractions.Repositories;
 using WebObserver.CoreApi.Core.Entities;
 using WebObserver.CoreApi.Feature.Abstractions;
 
@@ -35,18 +35,17 @@ public class SignUpEndpoint : EndpointBase
     /// Создаёт пользователя с указанными данными.
     /// </summary>
     /// <param name="request">Данные для регистрации.</param>
-    /// <param name="dbContext">Контекст записи в базу данных.</param>
+    /// <param name="users">Репозиторий записи пользователей.</param>
     /// <param name="passwordHasher">Хешер паролей.</param>
     /// <param name="cancellationToken">Токен отмены операции.</param>
     /// <returns>Результат операции: 204 при успехе, 409 при существующем email.</returns>
     private static async Task<IResult> HandleAsync(
         [FromBody] SignUpRequest request,
-        [FromServices] IWriteDbContext dbContext,
+        [FromServices] IUserWriteRepository users,
         [FromServices] IPasswordHasher passwordHasher,
         CancellationToken cancellationToken)
     {
-        var emailExists = await dbContext.Users
-            .AnyAsync(u => u.Email == request.Email, cancellationToken);
+        var emailExists = await users.ExistsByEmailAsync(request.Email, cancellationToken);
         if (emailExists)
         {
             return TypedResults.Problem(
@@ -62,8 +61,8 @@ public class SignUpEndpoint : EndpointBase
             Password = passwordHasher.Hash(request.Password),
         };
 
-        dbContext.Users.Add(user);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await users.AddAsync(user, cancellationToken);
+        await users.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
     }
 }
