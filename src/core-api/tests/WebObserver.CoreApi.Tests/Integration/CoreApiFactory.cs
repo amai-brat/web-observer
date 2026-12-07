@@ -1,22 +1,26 @@
 ﻿using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Xunit;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Testcontainers.PostgreSql;
 using WebObserver.CoreApi.Infrastructure.Data;
 
 namespace WebObserver.CoreApi.Tests.Integration;
 
 /// <summary>
-/// Фабрика тестового приложения: подменяет PostgreSQL на SQLite в памяти.
+/// Фабрика тестового приложения: поднимает PostgreSQL в Testcontainers
+/// и переподключает контексты записи/чтения к контейнеру.
 /// </summary>
-public class CoreApiFactory : WebApplicationFactory<Program>
+public sealed class CoreApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    // Одно соединение для обоих контекстов: в тестах нет репликации Write -> Read,
+    public const string CollectionName = "CoreApi";
+
+    // Один контейнер на коллекцию: в тестах нет репликации Write -> Read,
     // поэтому ReadDbContext должен видеть данные, записанные через WriteDbContext.
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly PostgreSqlContainer _postgreSqlContainer = new PostgreSqlBuilder("postgres:18").Build();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -32,31 +36,40 @@ public class CoreApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<ReadDbContext>();
             services.RemoveAll<Npgsql.NpgsqlDataSource>();
 
+            var dataSource = new Npgsql.NpgsqlDataSourceBuilder(_postgreSqlContainer.GetConnectionString())
+                .EnableDynamicJson()
+                .Build();
+
+            services.AddSingleton(dataSource);
+
             services.AddDbContext<WriteDbContext>(options => options
-                .UseSqlite(_connection));
+                .UseNpgsql(dataSource)
+                .UseSnakeCaseNamingConvention());
 
             services.AddDbContext<ReadDbContext>(options => options
-                .UseSqlite(_connection));
+                .UseNpgsql(dataSource)
+                .UseSnakeCaseNamingConvention());
         });
     }
 
-    /// <summary>
-    /// Создать схему БД и засидировать шаблоны.
-    /// </summary>
-    public void InitializeDatabase()
+    public async Task InitializeAsync()
     {
-        _connection.Open();
+        await _postgreSqlContainer.StartAsync();
 
+        // Миграции применяют схему и сидируют шаблоны.
         using var scope = Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<WriteDbContext>().Database.EnsureCreated();
+        await scope.ServiceProvider.GetRequiredService<WriteDbContext>().Database.MigrateAsync();
     }
 
-    protected override void Dispose(bool disposing)
+    public new async Task DisposeAsync()
     {
-        base.Dispose(disposing);
-        if (disposing)
-        {
-            _connection.Dispose();
-        }
+        await _postgreSqlContainer.DisposeAsync();
+        await base.DisposeAsync();
     }
 }
+
+/// <summary>
+/// Общая коллекция для всех интеграционных тестов: один контейнер PostgreSQL на запуск.
+/// </summary>
+[CollectionDefinition(CoreApiFactory.CollectionName)]
+public sealed class CoreApiFactoryCollection : ICollectionFixture<CoreApiFactory>;

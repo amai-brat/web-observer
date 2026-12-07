@@ -13,7 +13,8 @@ namespace WebObserver.CoreApi.Tests.Integration;
 /// <summary>
 /// Интеграционные тесты ручек отслеживаемых ресурсов.
 /// </summary>
-public class TrackedResourcesEndpointsTests : IClassFixture<CoreApiFactory>
+[Collection(CoreApiFactory.CollectionName)]
+public class TrackedResourcesEndpointsTests
 {
     private readonly CoreApiFactory _factory;
     private readonly HttpClient _client;
@@ -21,7 +22,6 @@ public class TrackedResourcesEndpointsTests : IClassFixture<CoreApiFactory>
     public TrackedResourcesEndpointsTests(CoreApiFactory factory)
     {
         _factory = factory;
-        _factory.InitializeDatabase();
         _client = _factory.CreateClient();
     }
 

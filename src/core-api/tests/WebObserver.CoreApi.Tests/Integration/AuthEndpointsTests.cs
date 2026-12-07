@@ -10,7 +10,8 @@ namespace WebObserver.CoreApi.Tests.Integration;
 /// <summary>
 /// Интеграционные тесты ручек регистрации и входа.
 /// </summary>
-public class AuthEndpointsTests : IClassFixture<CoreApiFactory>
+[Collection(CoreApiFactory.CollectionName)]
+public class AuthEndpointsTests
 {
     private readonly CoreApiFactory _factory;
     private readonly HttpClient _client;
@@ -18,7 +19,6 @@ public class AuthEndpointsTests : IClassFixture<CoreApiFactory>
     public AuthEndpointsTests(CoreApiFactory factory)
     {
         _factory = factory;
-        _factory.InitializeDatabase();
         _client = _factory.CreateClient();
     }
 
