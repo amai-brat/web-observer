@@ -19,6 +19,6 @@
     <PackageVersion Include="FluentValidation" Version="12.*" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.*" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.*" />
-    <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="9.*" />
+    <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.0" />
   </ItemGroup>
 </Project>

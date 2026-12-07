@@ -18,15 +18,15 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 var app = builder.Build();
 
-app.UseAuthentication();
-app.UseAuthorization();
-
-app.MapEndpoints(app.Services);
-
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "WebObserver.CoreApi v1"));
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapEndpoints(app.Services);
 
 app.Run();
