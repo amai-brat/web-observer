@@ -32,7 +32,7 @@ public class BearerOperationTransformer : IOpenApiOperationTransformer
         operation.Security.Add(new OpenApiSecurityRequirement
         {
             [new OpenApiSecuritySchemeReference(BearerSecuritySchemeTransformer.SchemeName,
-                hostDocument: null)] = [],
+                hostDocument: context.Document)] = [],
         });
 
         return Task.CompletedTask;
