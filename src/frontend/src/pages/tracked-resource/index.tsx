@@ -1,68 +1,100 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { useTranslation } from 'react-i18next'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
-  useTrackedResourceStore,
-  type Schedule,
-} from '../../entities/user/tracked-resource/model/store'
+  getTrackedResource,
+  getTemplates,
+  updateTrackedResourceSchedule,
+} from '../../entities/user/tracked-resource/api'
 
-import { mockObservations } from '../../entities/user/tracked-resource/observation/mock'
+const schedules = [
+  { value: 'day', cron: '0 0 * * *' },
+  { value: 'week', cron: '0 0 * * 0' },
+  { value: 'month', cron: '0 0 1 * *' },
+] as const
 
-const PAGE_SIZE = 4
+type Schedule = (typeof schedules)[number]['value']
+
+function getScheduleFromCron(cron: string): Schedule {
+  return schedules.find((item) => item.cron === cron)?.value ?? 'day'
+}
+
+function formatDate(value: string | null, fallback: string) {
+  if (!value) return fallback
+  return new Date(value).toLocaleString()
+}
 
 export default function TrackedResourcePage() {
   const { t, i18n } = useTranslation()
-
   const { id } = useParams<{ id: string }>()
-  const resourceId = Number(id)
+  const queryClient = useQueryClient()
 
-  const resource = useTrackedResourceStore((state) =>
-    state.resources.find((item) => item.id === resourceId),
+  const [schedule, setSchedule] = useState<Schedule>('day')
+
+  const resourceQuery = useQuery({
+    queryKey: ['tracked-resource', id],
+    queryFn: () => getTrackedResource(id!),
+    enabled: Boolean(id),
+  })
+
+  const templatesQuery = useQuery({
+    queryKey: ['templates'],
+    queryFn: getTemplates,
+  })
+
+  const resource = resourceQuery.data
+  const templates = templatesQuery.data?.templates ?? []
+
+  useEffect(() => {
+    if (resource) {
+      setSchedule(getScheduleFromCron(resource.cronExpression))
+    }
+  }, [resource])
+
+  const selectedSchedule = schedules.find(
+    (item) => item.value === schedule,
   )
 
-  const updateSchedule = useTrackedResourceStore(
-    (state) => state.updateSchedule,
-  )
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      updateTrackedResourceSchedule(id!, selectedSchedule!.cron),
 
-  const [schedule, setSchedule] = useState<Schedule>(
-    resource?.schedule ?? 'day',
-  )
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['tracked-resource', id],
+      })
 
-  const [page, setPage] = useState(1)
+      await queryClient.invalidateQueries({
+        queryKey: ['tracked-resources'],
+      })
 
-  const [selectedObservation, setSelectedObservation] =
-    useState<number | null>(null)
-
-  const [modalType, setModalType] = useState<'diff' | 'snapshot' | null>(
-    null,
-  )
-
-  const schedules: {
-    value: Schedule
-    label: string
-    cron: string
-  }[] = [
-    {
-      value: 'day',
-      label: t('schedule.day'),
-      cron: '0 0 * * *',
+      toast.success(t('resource.scheduleSuccess'))
     },
-    {
-      value: 'week',
-      label: t('schedule.week'),
-      cron: '0 0 * * 0',
-    },
-    {
-      value: 'month',
-      label: t('schedule.month'),
-      cron: '0 0 1 * *',
-    },
-  ]
 
-  if (!resource) {
+    onError: () => {
+      toast.error(
+        i18n.language === 'ru'
+          ? 'Не удалось изменить расписание'
+          : 'Could not update the schedule',
+      )
+    },
+  })
+
+  if (resourceQuery.isLoading || templatesQuery.isLoading) {
+    return (
+      <main className="mx-auto min-h-screen max-w-7xl px-6 py-10">
+        <p className="text-gray-500 dark:text-gray-400">
+          {i18n.language === 'ru' ? 'Загрузка ресурса...' : 'Loading resource...'}
+        </p>
+      </main>
+    )
+  }
+
+  if (resourceQuery.isError || !resource) {
     return (
       <main className="mx-auto min-h-screen max-w-7xl px-6 py-10">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
@@ -79,60 +111,9 @@ export default function TrackedResourcePage() {
     )
   }
 
-  const observations = mockObservations.filter(
-    (item) => item.resourceId === resourceId,
+  const template = templates.find(
+    (item) => item.id === resource.templateId,
   )
-
-  const totalPages = Math.ceil(observations.length / PAGE_SIZE)
-
-  const currentObservations = observations.slice(
-    (page - 1) * PAGE_SIZE,
-    page * PAGE_SIZE,
-  )
-
-  const selected = observations.find(
-    (item) => item.id === selectedObservation,
-  )
-
-  const selectedSchedule = schedules.find(
-    (item) => item.value === schedule,
-  )
-
-  const handleSaveSchedule = () => {
-    if (!selectedSchedule) {
-      toast.error(
-        i18n.language === 'ru'
-          ? 'Не удалось определить расписание'
-          : 'Could not determine the schedule',
-      )
-      return
-    }
-
-    try {
-      updateSchedule(resource.id, schedule, selectedSchedule.cron)
-
-      toast.success(t('resource.scheduleSuccess'))
-    } catch {
-      toast.error(
-        i18n.language === 'ru'
-          ? 'Не удалось изменить расписание'
-          : 'Could not update the schedule',
-      )
-    }
-  }
-
-  const openModal = (
-    observationId: number,
-    type: 'diff' | 'snapshot',
-  ) => {
-    setSelectedObservation(observationId)
-    setModalType(type)
-  }
-
-  const closeModal = () => {
-    setSelectedObservation(null)
-    setModalType(null)
-  }
 
   const dateLocale = i18n.language === 'ru' ? 'ru-RU' : 'en-US'
 
@@ -146,17 +127,17 @@ export default function TrackedResourcePage() {
       </Link>
 
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-          {resource.name}
+        <h1 className="break-all text-3xl font-bold text-gray-900 dark:text-white">
+          {resource.fileUrl}
         </h1>
 
         <a
-          href={resource.url}
+          href={resource.fileUrl}
           target="_blank"
           rel="noreferrer"
-          className="mt-2 inline-block text-blue-600 hover:underline dark:text-blue-400"
+          className="mt-2 inline-block break-all text-blue-600 hover:underline dark:text-blue-400"
         >
-          {resource.url}
+          {resource.fileUrl}
         </a>
       </div>
 
@@ -171,16 +152,16 @@ export default function TrackedResourcePage() {
               {t('resource.template')}
             </p>
             <p className="mt-1 font-medium text-gray-900 dark:text-white">
-              {resource.template}
+              {template?.name ?? resource.templateId}
             </p>
           </div>
 
           <div>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              {t('resource.name')}
+              ID
             </p>
-            <p className="mt-1 font-medium text-gray-900 dark:text-white">
-              {resource.name}
+            <p className="mt-1 break-all font-medium text-gray-900 dark:text-white">
+              {resource.id}
             </p>
           </div>
 
@@ -189,7 +170,7 @@ export default function TrackedResourcePage() {
               {t('resource.lastCheck')}
             </p>
             <p className="mt-1 font-medium text-gray-900 dark:text-white">
-              {resource.lastCheck}
+              {formatDate(resource.lastObservationAt, t('home.notChecked'))}
             </p>
           </div>
 
@@ -198,9 +179,29 @@ export default function TrackedResourcePage() {
               {t('resource.lastChanged')}
             </p>
             <p className="mt-1 font-medium text-gray-900 dark:text-white">
-              {resource.lastChanged}
+              {formatDate(resource.lastChangeAt, t('home.noData'))}
             </p>
           </div>
+
+          <div>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {i18n.language === 'ru' ? 'Создан' : 'Created'}
+            </p>
+            <p className="mt-1 font-medium text-gray-900 dark:text-white">
+              {new Date(resource.startedAt).toLocaleString(dateLocale)}
+            </p>
+          </div>
+
+          {resource.endedAt && (
+            <div>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {i18n.language === 'ru' ? 'Завершён' : 'Ended'}
+              </p>
+              <p className="mt-1 font-medium text-gray-900 dark:text-white">
+                {new Date(resource.endedAt).toLocaleString(dateLocale)}
+              </p>
+            </div>
+          )}
         </div>
       </section>
 
@@ -227,7 +228,7 @@ export default function TrackedResourcePage() {
           >
             {schedules.map((item) => (
               <option key={item.value} value={item.value}>
-                {item.label}
+                {t(`schedule.${item.value}`)}
               </option>
             ))}
           </select>
@@ -238,10 +239,18 @@ export default function TrackedResourcePage() {
 
           <button
             type="button"
-            onClick={handleSaveSchedule}
-            className="mt-5 rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700"
+            onClick={() => updateMutation.mutate()}
+            disabled={
+              updateMutation.isPending ||
+              selectedSchedule?.cron === resource.cronExpression
+            }
+            className="mt-5 rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {t('resource.saveSchedule')}
+            {updateMutation.isPending
+              ? i18n.language === 'ru'
+                ? 'Сохранение...'
+                : 'Saving...'
+              : t('resource.saveSchedule')}
           </button>
         </div>
       </section>
@@ -251,183 +260,10 @@ export default function TrackedResourcePage() {
           {t('resource.history')}
         </h2>
 
-        {observations.length === 0 ? (
-          <p className="py-8 text-center text-gray-500 dark:text-gray-400">
-            {t('resource.historyEmpty')}
-          </p>
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[650px] text-left">
-                <thead className="bg-gray-100 dark:bg-gray-800">
-                  <tr>
-                    <th className="px-4 py-3 text-sm font-semibold">
-                      {t('resource.date')}
-                    </th>
-                    <th className="px-4 py-3 text-sm font-semibold">
-                      {t('resource.result')}
-                    </th>
-                    <th className="px-4 py-3 text-sm font-semibold">
-                      Diff
-                    </th>
-                    <th className="px-4 py-3 text-sm font-semibold">
-                      Snapshot
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {currentObservations.map((observation) => (
-                    <tr
-                      key={observation.id}
-                      className="border-t border-gray-200 dark:border-gray-700"
-                    >
-                      <td className="px-4 py-4 text-sm text-gray-700 dark:text-gray-300">
-                        {new Date(observation.createdAt).toLocaleString(
-                          dateLocale,
-                        )}
-                      </td>
-
-                      <td className="px-4 py-4">
-                        <span
-                          className={
-                            observation.hasChanges
-                              ? 'text-amber-600'
-                              : 'text-green-600'
-                          }
-                        >
-                          {observation.hasChanges
-                            ? t('resource.changesFound')
-                            : t('resource.noChanges')}
-                        </span>
-                      </td>
-
-                      <td className="px-4 py-4">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openModal(observation.id, 'diff')
-                          }
-                          className="text-sm text-blue-600 hover:underline dark:text-blue-400"
-                        >
-                          {t('resource.view')}
-                        </button>
-                      </td>
-
-                      <td className="px-4 py-4">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openModal(observation.id, 'snapshot')
-                          }
-                          className="text-sm text-blue-600 hover:underline dark:text-blue-400"
-                        >
-                          {t('resource.view')}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                {t('resource.page')} {page} {t('resource.of')} {totalPages}
-              </p>
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={page === 1}
-                  onClick={() => setPage((current) => current - 1)}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700"
-                >
-                  {t('resource.previous')}
-                </button>
-
-                <button
-                  type="button"
-                  disabled={page === totalPages}
-                  onClick={() => setPage((current) => current + 1)}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700"
-                >
-                  {t('resource.next')}
-                </button>
-              </div>
-            </div>
-          </>
-        )}
+        <p className="py-8 text-center text-gray-500 dark:text-gray-400">
+          {t('resource.historyEmpty')}
+        </p>
       </section>
-
-      {modalType && selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          onClick={closeModal}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="observation-modal-title"
-            className="w-full max-w-2xl rounded-xl bg-white p-6 shadow-xl dark:bg-gray-900"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-5 flex items-center justify-between gap-4">
-              <h2
-                id="observation-modal-title"
-                className="text-xl font-semibold text-gray-900 dark:text-white"
-              >
-                {modalType === 'diff'
-                  ? t('resource.diff')
-                  : t('resource.snapshot')}
-              </h2>
-
-              <button
-                type="button"
-                onClick={closeModal}
-                className="text-2xl text-gray-400 hover:text-gray-700 dark:hover:text-white"
-                aria-label={t('resource.close')}
-              >
-                ×
-              </button>
-            </div>
-
-            {modalType === 'diff' ? (
-              <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg bg-gray-100 p-4 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-200">
-                {selected.diff}
-              </pre>
-            ) : (
-              <div className="space-y-4">
-                <div>
-                  <h3 className="mb-2 font-medium text-gray-900 dark:text-white">
-                    {t('resource.previousVersion')}
-                  </h3>
-                  <pre className="whitespace-pre-wrap rounded-lg bg-gray-100 p-4 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-200">
-                    {selected.previousSnapshot}
-                  </pre>
-                </div>
-
-                <div>
-                  <h3 className="mb-2 font-medium text-gray-900 dark:text-white">
-                    {t('resource.currentVersion')}
-                  </h3>
-                  <pre className="whitespace-pre-wrap rounded-lg bg-gray-100 p-4 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-200">
-                    {selected.currentSnapshot}
-                  </pre>
-                </div>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={closeModal}
-              className="mt-6 rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700"
-            >
-              {t('resource.close')}
-            </button>
-          </div>
-        </div>
-      )}
     </main>
   )
 }

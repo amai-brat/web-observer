@@ -4,86 +4,165 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
-  useTrackedResourceStore,
-  type Schedule,
-} from '../../entities/user/tracked-resource/model/store'
+  createTrackedResource,
+  deleteTrackedResource,
+  getTemplates,
+  getTrackedResource,
+  getTrackedResources,
+} from '../../entities/user/tracked-resource/api'
 
-const templates = [
-  {
-    id: 'file',
-    name: 'File',
-  },
-]
+const schedules = [
+  { value: 'day', labelKey: 'schedule.day', cron: '0 0 * * *' },
+  { value: 'week', labelKey: 'schedule.week', cron: '0 0 * * 0' },
+  { value: 'month', labelKey: 'schedule.month', cron: '0 0 1 * *' },
+] as const
 
-const schedules: {
-  value: Schedule
-  labelKey: string
-  cron: string
-}[] = [
-  {
-    value: 'day',
-    labelKey: 'schedule.day',
-    cron: '0 0 * * *',
-  },
-  {
-    value: 'week',
-    labelKey: 'schedule.week',
-    cron: '0 0 * * 0',
-  },
-  {
-    value: 'month',
-    labelKey: 'schedule.month',
-    cron: '0 0 1 * *',
-  },
-]
+type Schedule = (typeof schedules)[number]['value']
+
+function getSchedule(cron: string): Schedule | null {
+  return schedules.find((item) => item.cron === cron)?.value ?? null
+}
+
+function formatDate(value: string | null, fallback: string) {
+  if (!value) return fallback
+
+  return new Date(value).toLocaleString()
+}
 
 export default function HomePage() {
   const { t } = useTranslation()
-
-  const resources = useTrackedResourceStore(
-    (state) => state.resources,
-  )
-
-  const addResource = useTrackedResourceStore(
-    (state) => state.addResource,
-  )
-
-  const deleteResource = useTrackedResourceStore(
-    (state) => state.deleteResource,
-  )
+  const queryClient = useQueryClient()
 
   const [isFormOpen, setIsFormOpen] = useState(false)
-  const [template, setTemplate] = useState('file')
-  const [name, setName] = useState('')
+  const [templateId, setTemplateId] = useState('')
   const [url, setUrl] = useState('')
   const [schedule, setSchedule] = useState<Schedule>('day')
+  const [saveToStorage, setSaveToStorage] = useState(false)
 
   const [search, setSearch] = useState('')
   const [templateFilter, setTemplateFilter] = useState('all')
   const [scheduleFilter, setScheduleFilter] = useState('all')
 
+  const templatesQuery = useQuery({
+    queryKey: ['templates'],
+    queryFn: getTemplates,
+  })
+
+  const resourcesQuery = useQuery({
+    queryKey: ['tracked-resources'],
+    queryFn: async () => {
+      const response = await getTrackedResources()
+
+      const details = await Promise.all(
+        response.items.map((item) => getTrackedResource(item.id)),
+      )
+
+      return {
+        ...response,
+        items: details,
+      }
+    },
+  })
+
+  const templates = templatesQuery.data?.templates ?? []
+  const resources = resourcesQuery.data?.items ?? []
+
   const selectedSchedule = schedules.find(
     (item) => item.value === schedule,
   )
 
+  const createMutation = useMutation({
+    mutationFn: createTrackedResource,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['tracked-resources'],
+      })
+
+      toast.success(t('home.addSuccess'))
+      setUrl('')
+      setTemplateId('')
+      setSchedule('day')
+      setSaveToStorage(false)
+      setIsFormOpen(false)
+    },
+    onError: () => {
+      toast.error('Не удалось создать ресурс')
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteTrackedResource,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['tracked-resources'],
+      })
+
+      toast.success(t('home.deleteSuccess'))
+    },
+    onError: () => {
+      toast.error('Не удалось удалить ресурс')
+    },
+  })
+
+  const handleAddResource = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    const selectedTemplate = templates.find(
+      (item) => String(item.id) === templateId,
+    )
+
+    if (!selectedTemplate || !selectedSchedule) return
+
+    if (selectedTemplate.discriminator !== 'file') {
+      toast.error('Этот тип шаблона пока не поддерживается')
+      return
+    }
+
+    createMutation.mutate({
+      $type: 'file',
+      templateId: selectedTemplate.id,
+      cronExpression: selectedSchedule.cron,
+      saveToStorage: selectedTemplate.supportsStorage
+        ? saveToStorage
+        : null,
+      fileUrl: url,
+    })
+  }
+
+  const handleDeleteResource = (id: string) => {
+    if (window.confirm(t('home.deleteConfirm'))) {
+      deleteMutation.mutate(id)
+    }
+  }
+
   const filteredResources = resources.filter((resource) => {
     const searchValue = search.trim().toLowerCase()
 
-    const matchesSearch =
-      resource.name.toLowerCase().includes(searchValue) ||
-      resource.url.toLowerCase().includes(searchValue)
+    const matchesSearch = resource.fileUrl
+      .toLowerCase()
+      .includes(searchValue)
+
+    const template = templates.find(
+      (item) => item.id === resource.templateId,
+    )
 
     const matchesTemplate =
       templateFilter === 'all' ||
-      resource.template.toLowerCase() === templateFilter.toLowerCase()
+      String(resource.templateId) === templateFilter
 
     const matchesSchedule =
       scheduleFilter === 'all' ||
-      resource.schedule === scheduleFilter
+      getSchedule(resource.cronExpression) === scheduleFilter
 
-    return matchesSearch && matchesTemplate && matchesSchedule
+    return (
+      matchesSearch &&
+      matchesTemplate &&
+      matchesSchedule &&
+      template !== undefined
+    )
   })
 
   const hasActiveFilters =
@@ -97,51 +176,14 @@ export default function HomePage() {
     setScheduleFilter('all')
   }
 
-  const handleAddResource = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const getScheduleLabel = (cron: string) => {
+    const item = schedules.find((scheduleItem) => scheduleItem.cron === cron)
 
-    if (!selectedSchedule) return
-
-    const selectedTemplate = templates.find(
-      (item) => item.id === template,
-    )
-
-    addResource({
-      id: Date.now(),
-      template: selectedTemplate?.name ?? 'File',
-      name,
-      url,
-      schedule,
-      cron: selectedSchedule.cron,
-      lastCheck: t('home.notChecked'),
-      lastChanged: t('home.noData'),
-    })
-
-    setName('')
-    setUrl('')
-    setTemplate('file')
-    setSchedule('day')
-    setIsFormOpen(false)
-
-    toast.success(t('home.addSuccess'))
+    return item ? t(item.labelKey) : cron
   }
 
-  const handleDeleteResource = (id: number) => {
-    const confirmed = window.confirm(t('home.deleteConfirm'))
-
-    if (confirmed) {
-      deleteResource(id)
-      toast.success(t('home.deleteSuccess'))
-    }
-  }
-
-  const getScheduleLabel = (value: Schedule) => {
-    const item = schedules.find(
-      (scheduleItem) => scheduleItem.value === value,
-    )
-
-    return item ? t(item.labelKey) : value
-  }
+  const isLoading = templatesQuery.isLoading || resourcesQuery.isLoading
+  const hasError = templatesQuery.isError || resourcesQuery.isError
 
   return (
     <main className="mx-auto min-h-screen max-w-7xl px-6 py-8">
@@ -158,8 +200,12 @@ export default function HomePage() {
 
         <button
           type="button"
-          onClick={() => setIsFormOpen(true)}
-          className="rounded-lg bg-blue-600 px-5 py-3 font-medium text-white transition hover:bg-blue-700"
+          onClick={() => {
+            setTemplateId(String(templates[0]?.id ?? ''))
+            setIsFormOpen(true)
+          }}
+          disabled={templates.length === 0}
+          className="rounded-lg bg-blue-600 px-5 py-3 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           + {t('home.addResource')}
         </button>
@@ -193,36 +239,19 @@ export default function HomePage() {
 
               <select
                 id="resource-template"
-                value={template}
-                onChange={(event) => setTemplate(event.target.value)}
+                value={templateId}
+                onChange={(event) => setTemplateId(event.target.value)}
                 required
                 className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               >
-                {templates.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
+                {templates
+                  .filter((item) => item.discriminator === 'file')
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
               </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="resource-name"
-                className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-              >
-                {t('home.resourceName')}
-              </label>
-
-              <input
-                id="resource-name"
-                type="text"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder={t('home.namePlaceholder')}
-                required
-                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-              />
             </div>
 
             <div>
@@ -238,11 +267,24 @@ export default function HomePage() {
                 type="url"
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
-                placeholder="https://example.com"
+                placeholder="https://example.com/file.pdf"
                 required
                 className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               />
             </div>
+
+            {templates.find((item) => String(item.id) === templateId)
+              ?.supportsStorage && (
+              <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={saveToStorage}
+                  onChange={(event) => setSaveToStorage(event.target.checked)}
+                  className="h-4 w-4"
+                />
+                Сохранять снапшоты в хранилище
+              </label>
+            )}
 
             <div>
               <label
@@ -275,9 +317,12 @@ export default function HomePage() {
             <div className="flex flex-wrap gap-3">
               <button
                 type="submit"
-                className="rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700"
+                disabled={createMutation.isPending || !templateId}
+                className="rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
               >
-                {t('common.add')}
+                {createMutation.isPending
+                  ? 'Создание...'
+                  : t('common.add')}
               </button>
 
               <button
@@ -292,7 +337,6 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* Поиск и фильтры */}
       <section className="mb-6 rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
         <div className="mb-4">
           <label
@@ -330,7 +374,7 @@ export default function HomePage() {
               <option value="all">{t('home.allTemplates')}</option>
 
               {templates.map((item) => (
-                <option key={item.id} value={item.name}>
+                <option key={item.id} value={item.id}>
                   {item.name}
                 </option>
               ))}
@@ -373,120 +417,137 @@ export default function HomePage() {
         )}
       </section>
 
-      <div className="mb-3 text-sm text-gray-500 dark:text-gray-400">
-        {t('home.resourcesFound')}: {filteredResources.length}
-      </div>
+      {isLoading && (
+        <p className="py-8 text-center text-gray-500">
+          Загрузка ресурсов...
+        </p>
+      )}
 
-      <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-        <table className="w-full min-w-[1000px] text-left">
-          <thead className="bg-gray-100 dark:bg-gray-900">
-            <tr>
-              <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                {t('home.template')}
-              </th>
+      {hasError && (
+        <div className="mb-6 rounded-lg bg-red-50 p-4 text-red-700 dark:bg-red-950 dark:text-red-300">
+          Не удалось загрузить данные. Проверь подключение к серверу и авторизацию.
+          <button
+            type="button"
+            onClick={() => {
+              templatesQuery.refetch()
+              resourcesQuery.refetch()
+            }}
+            className="ml-2 font-semibold underline"
+          >
+            Повторить
+          </button>
+        </div>
+      )}
 
-              <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                {t('home.resource')}
-              </th>
+      {!isLoading && !hasError && (
+        <>
+          <div className="mb-3 text-sm text-gray-500 dark:text-gray-400">
+            {t('home.resourcesFound')}: {filteredResources.length}
+          </div>
 
-              <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                {t('home.lastCheck')}
-              </th>
-
-              <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                {t('home.lastChanged')}
-              </th>
-
-              <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                {t('home.schedule')}
-              </th>
-
-              <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                {t('home.actions')}
-              </th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {filteredResources.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={6}
-                  className="px-5 py-12 text-center text-gray-500 dark:text-gray-400"
-                >
-                  {resources.length === 0
-                    ? t('home.empty')
-                    : t('home.noResults')}
-
-                  {resources.length === 0 && (
-                    <>
-                      <br />
-                      {t('home.emptyHint')}
-                    </>
-                  )}
-                </td>
-              </tr>
-            ) : (
-              filteredResources.map((resource) => (
-                <tr
-                  key={resource.id}
-                  className="border-t border-gray-200 dark:border-gray-800"
-                >
-                  <td className="px-5 py-4 text-gray-900 dark:text-white">
-                    {resource.template}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <Link
-                      to={`/tracked-resource/${resource.id}`}
-                      className="font-medium text-blue-600 hover:underline dark:text-blue-400"
-                    >
-                      {resource.name}
-                    </Link>
-
-                    <div className="mt-1">
-                      <a
-                        href={resource.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-sm text-gray-500 hover:text-blue-600 dark:text-gray-400"
-                      >
-                        {resource.url}
-                      </a>
-                    </div>
-                  </td>
-
-                  <td className="px-5 py-4 text-gray-600 dark:text-gray-300">
-                    {resource.lastCheck}
-                  </td>
-
-                  <td className="px-5 py-4 text-gray-600 dark:text-gray-300">
-                    {resource.lastChanged}
-                  </td>
-
-                  <td className="px-5 py-4 text-gray-600 dark:text-gray-300">
-                    <div>{getScheduleLabel(resource.schedule)}</div>
-
-                    <div className="mt-1 text-xs text-gray-400">
-                      {resource.cron}
-                    </div>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteResource(resource.id)}
-                      className="text-sm font-medium text-red-500 hover:text-red-700"
-                    >
-                      {t('common.delete')}
-                    </button>
-                  </td>
+          <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+            <table className="w-full min-w-[1000px] text-left">
+              <thead className="bg-gray-100 dark:bg-gray-900">
+                <tr>
+                  <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
+                    {t('home.template')}
+                  </th>
+                  <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
+                    {t('home.resource')}
+                  </th>
+                  <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
+                    {t('home.lastCheck')}
+                  </th>
+                  <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
+                    {t('home.lastChanged')}
+                  </th>
+                  <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
+                    {t('home.schedule')}
+                  </th>
+                  <th className="px-5 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">
+                    {t('home.actions')}
+                  </th>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+
+              <tbody>
+                {filteredResources.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-5 py-12 text-center text-gray-500 dark:text-gray-400"
+                    >
+                      {resources.length === 0
+                        ? t('home.empty')
+                        : t('home.noResults')}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredResources.map((resource) => {
+                    const template = templates.find(
+                      (item) => item.id === resource.templateId,
+                    )
+
+                    return (
+                      <tr
+                        key={resource.id}
+                        className="border-t border-gray-200 dark:border-gray-800"
+                      >
+                        <td className="px-5 py-4 text-gray-900 dark:text-white">
+                          {template?.name ?? resource.templateId}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <Link
+                            to={`/tracked-resource/${resource.id}`}
+                            className="break-all font-medium text-blue-600 hover:underline dark:text-blue-400"
+                          >
+                            {resource.fileUrl}
+                          </Link>
+                        </td>
+
+                        <td className="px-5 py-4 text-gray-600 dark:text-gray-300">
+                          {formatDate(
+                            resource.lastObservationAt,
+                            t('home.notChecked'),
+                          )}
+                        </td>
+
+                        <td className="px-5 py-4 text-gray-600 dark:text-gray-300">
+                          {formatDate(
+                            resource.lastChangeAt,
+                            t('home.noData'),
+                          )}
+                        </td>
+
+                        <td className="px-5 py-4 text-gray-600 dark:text-gray-300">
+                          <div>
+                            {getScheduleLabel(resource.cronExpression)}
+                          </div>
+                          <div className="mt-1 text-xs text-gray-400">
+                            {resource.cronExpression}
+                          </div>
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteResource(resource.id)}
+                            disabled={deleteMutation.isPending}
+                            className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50"
+                          >
+                            {t('common.delete')}
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </main>
   )
 }

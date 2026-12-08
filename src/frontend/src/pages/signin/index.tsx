@@ -3,13 +3,14 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { useTranslation } from 'react-i18next'
+import axios from 'axios'
 
 import { useSignin } from '../../features/auth/model/hooks'
 
 export default function SigninPage() {
   const navigate = useNavigate()
   const signin = useSignin()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -25,7 +26,27 @@ export default function SigninPage() {
 
       toast.success(t('auth.signinSuccess'))
       navigate('/home', { replace: true })
-    } catch {
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        if (error.response?.status === 401) {
+          toast.error(
+            i18n.language === 'ru'
+              ? 'Неверный email или пароль'
+              : 'Incorrect email or password',
+          )
+          return
+        }
+
+        if (!error.response) {
+          toast.error(
+            i18n.language === 'ru'
+              ? 'Сервер недоступен. Попробуйте позже'
+              : 'Server is unavailable. Please try again later',
+          )
+          return
+        }
+      }
+
       toast.error(t('auth.signinError'))
     }
   }

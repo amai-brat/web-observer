@@ -3,13 +3,14 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { useTranslation } from 'react-i18next'
+import axios from 'axios'
 
 import { useSignup } from '../../features/auth/model/hooks'
 
 export default function SignupPage() {
   const navigate = useNavigate()
   const signup = useSignup()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -27,7 +28,27 @@ export default function SignupPage() {
 
       toast.success(t('auth.signupSuccess'))
       navigate('/signin')
-    } catch {
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        if (error.response?.status === 409) {
+          toast.error(
+            i18n.language === 'ru'
+              ? 'Пользователь с такой почтой уже зарегистрирован'
+              : 'An account with this email already exists',
+          )
+          return
+        }
+
+        if (error.response?.status === 400) {
+          toast.error(
+            i18n.language === 'ru'
+              ? 'Проверьте правильность введённых данных'
+              : 'Please check the entered information',
+          )
+          return
+        }
+      }
+
       toast.error(t('auth.signupError'))
     }
   }
@@ -99,6 +120,7 @@ export default function SignupPage() {
               type="password"
               autoComplete="new-password"
               required
+              minLength={8}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder={t('auth.passwordPlaceholder')}

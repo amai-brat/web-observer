@@ -16,7 +16,6 @@ export default function Header() {
   const toggleTheme = useAppStore((state) => state.toggleTheme)
 
   const accessToken = useAuthStore((state) => state.accessToken)
-  const setAccessToken = useAuthStore((state) => state.setAccessToken)
   const clearAuth = useAuthStore((state) => state.clearAuth)
 
   const handleLanguageChange = () => {
@@ -26,23 +25,15 @@ export default function Header() {
     i18n.changeLanguage(newLanguage)
   }
 
-  const handleTestLogin = () => {
-    setAccessToken('test-token')
-    toast.success(
-      language === 'ru'
-        ? 'Тестовый вход выполнен!'
-        : 'Test login successful!',
-    )
-    navigate('/home', { replace: true })
-  }
-
   const handleLogout = () => {
     clearAuth()
+
     toast.success(
       language === 'ru'
         ? 'Вы вышли из аккаунта'
         : 'You have logged out',
     )
+
     navigate('/', { replace: true })
   }
 
@@ -116,14 +107,6 @@ export default function Header() {
           </button>
         ) : (
           <>
-            <button
-              type="button"
-              onClick={handleTestLogin}
-              className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
-            >
-              {language === 'ru' ? 'Тестовый вход' : 'Test login'}
-            </button>
-
             <Link
               to="/signin"
               className="rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-white dark:hover:bg-gray-800"
