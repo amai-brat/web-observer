@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Core.Abstractions.Repositories;
 
 namespace WebObserver.CoreApi.Infrastructure.Data.Repositories;
@@ -6,21 +7,26 @@ namespace WebObserver.CoreApi.Infrastructure.Data.Repositories;
 /// <summary>
 /// Репозиторий чтения снимков файлов на базе <see cref="ReadDbContext" />.
 /// </summary>
-public class FileSnapshotReadRepository(ReadDbContext dbContext) : IFileSnapshotReadRepository
+public class SnapshotReadRepository(ReadDbContext dbContext) : ISnapshotReadRepository
 {
     /// <inheritdoc />
-    public async Task<SnapshotInfo?> GetForObservationAsync(Guid observationId, Guid trackedResourceId, CancellationToken cancellationToken = default) =>
-        await dbContext.FileSnapshots
+    public async Task<ISnapshot?> GetForObservationAsync(Guid observationId, Guid trackedResourceId, CancellationToken cancellationToken = default)
+    {
+        var resourceType = await dbContext.TrackedResources
             .AsNoTracking()
-            .Where(s => s.ObservationId == observationId && s.Observation!.TrackedResourceId == trackedResourceId)
-            .Select(s => new SnapshotInfo
-            {
-                ObservationId = s.ObservationId,
-                OccuredAt = s.Observation!.OccuredAt,
-                Etag = s.Etag,
-                Sha256Sum = s.Sha256Sum,
-                Length = s.Length,
-                ObjectKey = s.ObjectKey,
-            })
+            .Where(r => r.Id == trackedResourceId)
+            .Select(r => r.Template != null ? r.Template.Discriminator : null)
             .FirstOrDefaultAsync(cancellationToken);
+
+        IQueryable<ISnapshot> source = resourceType switch
+        {
+            "file" => dbContext.FileSnapshots.AsNoTracking(),
+            _ => throw new NotSupportedException($"Тип ресурса '{resourceType}' не поддерживается.")
+        };
+        
+        return await source
+            .Where(s => s.ObservationId == observationId && s.Observation!.TrackedResourceId == trackedResourceId)
+            .Include(s => s.Observation)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
 }

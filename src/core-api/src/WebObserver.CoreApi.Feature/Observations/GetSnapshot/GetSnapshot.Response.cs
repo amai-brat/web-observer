@@ -1,9 +1,13 @@
+using System.Text.Json.Serialization;
+
 namespace WebObserver.CoreApi.Feature.Observations.GetSnapshot;
 
 /// <summary>
-/// Ответ со снимком наблюдения.
+/// Базовый полиморфный ответ со снимком наблюдения.
 /// </summary>
-public class GetSnapshotResponse
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
+[JsonDerivedType(typeof(FileGetSnapshotResponse), "file")]
+public abstract class GetSnapshotResponse
 {
     /// <summary>
     /// Идентификатор наблюдения.
@@ -14,7 +18,13 @@ public class GetSnapshotResponse
     /// Момент времени наблюдения.
     /// </summary>
     public DateTimeOffset OccuredAt { get; init; }
+}
 
+/// <summary>
+/// Ответ со снимком файла.
+/// </summary>
+public class FileGetSnapshotResponse : GetSnapshotResponse
+{
     /// <summary>
     /// ETag снимка.
     /// </summary>

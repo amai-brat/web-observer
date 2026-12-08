@@ -46,7 +46,7 @@ public static class Entry
         services.AddScoped<ITrackedResourceWriteRepository, TrackedResourceWriteRepository>();
         services.AddScoped<IObservationReadRepository, ObservationReadRepository>();
         services.AddScoped<IDiffReadRepository, DiffReadRepository>();
-        services.AddScoped<IFileSnapshotReadRepository, FileSnapshotReadRepository>();
+        services.AddScoped<ISnapshotReadRepository, SnapshotReadRepository>();
 
         return services;
     }

@@ -3,7 +3,7 @@ namespace WebObserver.CoreApi.Core.Abstractions.Repositories;
 /// <summary>
 /// Репозиторий чтения снимков файлов.
 /// </summary>
-public interface IFileSnapshotReadRepository
+public interface ISnapshotReadRepository
 {
     /// <summary>
     /// Получить метаданные снимка наблюдения отслеживаемого ресурса.
@@ -12,5 +12,5 @@ public interface IFileSnapshotReadRepository
     /// <param name="trackedResourceId">Идентификатор отслеживаемого ресурса.</param>
     /// <param name="cancellationToken">Токен отмены операции.</param>
     /// <returns>Метаданные снимка или null.</returns>
-    Task<SnapshotInfo?> GetForObservationAsync(Guid observationId, Guid trackedResourceId, CancellationToken cancellationToken = default);
+    Task<ISnapshot?> GetForObservationAsync(Guid observationId, Guid trackedResourceId, CancellationToken cancellationToken = default);
 }

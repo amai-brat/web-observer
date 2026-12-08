@@ -77,5 +77,8 @@
     <Compile Update="TrackedResources\Create\CreateTrackedResource.Mapping.cs">
       <DependentUpon>CreateTrackedResourceEndpoint.cs</DependentUpon>
     </Compile>
+    <Compile Update="Observations\GetSnapshot\GetSnapshot.Mapping.cs">
+      <DependentUpon>GetSnapshotEndpoint.cs</DependentUpon>
+    </Compile>
   </ItemGroup>
 </Project>

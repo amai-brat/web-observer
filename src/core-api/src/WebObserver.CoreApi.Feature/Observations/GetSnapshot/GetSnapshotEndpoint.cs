@@ -47,7 +47,7 @@ public class GetSnapshotEndpoint : EndpointBase
         [FromRoute] Guid id,
         [FromRoute] Guid observationId,
         [FromServices] ITrackedResourceReadRepository trackedResources,
-        [FromServices] IFileSnapshotReadRepository snapshots,
+        [FromServices] ISnapshotReadRepository snapshots,
         [FromServices] IS3Storage storage,
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
@@ -80,14 +80,6 @@ public class GetSnapshotEndpoint : EndpointBase
         // using MemoryStream buffer = new();
         // await stream.CopyToAsync(buffer, cancellationToken);
 
-        return TypedResults.Ok(new GetSnapshotResponse
-        {
-            ObservationId = observationId,
-            OccuredAt = snapshot.OccuredAt,
-            Etag = snapshot.Etag,
-            Sha256Sum = snapshot.Sha256Sum,
-            Length = snapshot.Length,
-            ContentBase64 = "stub" //Convert.ToBase64String(buffer.ToArray()),
-        });
+        return TypedResults.Ok(snapshot.ToResponse());
     }
 }

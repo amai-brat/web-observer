@@ -13,6 +13,7 @@ public class TrackedResourceReadRepository(ReadDbContext dbContext) : ITrackedRe
     public async Task<TrackedResource?> GetOwnedAsync(Guid id, Guid userId, CancellationToken cancellationToken = default) =>
         await dbContext.TrackedResources
             .AsNoTracking()
+            .Include(r => r.Template)
             .FirstOrDefaultAsync(r => r.Id == id && r.UserId == userId && !r.IsDeleted, cancellationToken);
 
     /// <inheritdoc />

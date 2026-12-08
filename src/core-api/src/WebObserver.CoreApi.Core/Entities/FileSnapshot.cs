@@ -1,18 +1,16 @@
+using WebObserver.CoreApi.Core.Abstractions;
+
 namespace WebObserver.CoreApi.Core.Entities;
 
 /// <summary>
 /// Снапшот файла. Содержимое хранится в S3, здесь — только метаданные.
 /// </summary>
-public class FileSnapshot
+public class FileSnapshot : ISnapshot
 {
-    /// <summary>
-    /// Идентификатор наблюдения, к которому относится снапшот.
-    /// </summary>
+    /// <inheritdoc/>
     public Guid ObservationId { get; init; }
 
-    /// <summary>
-    /// Наблюдение, к которому относится снапшот.
-    /// </summary>
+    /// <inheritdoc/>
     public Observation? Observation { get; init; }
 
     /// <summary>
