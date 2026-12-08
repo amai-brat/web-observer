@@ -21,10 +21,12 @@ public static class Entry
             ?? throw new InvalidOperationException("Connection string 'ReadDb' is not configured.");
 
         var writeDataSource = new NpgsqlDataSourceBuilder(writeConnectionString)
+            .ConfigureJsonOptions(JsonbSerializerOptions.Create())
             .EnableDynamicJson()
             .Build();
 
         var readDataSource = new NpgsqlDataSourceBuilder(readConnectionString)
+            .ConfigureJsonOptions(JsonbSerializerOptions.Create())
             .EnableDynamicJson()
             .Build();
 

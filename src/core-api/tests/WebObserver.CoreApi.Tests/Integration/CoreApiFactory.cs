@@ -37,6 +37,7 @@ public sealed class CoreApiFactory : WebApplicationFactory<Program>, IAsyncLifet
             services.RemoveAll<Npgsql.NpgsqlDataSource>();
 
             var dataSource = new Npgsql.NpgsqlDataSourceBuilder(_postgreSqlContainer.GetConnectionString())
+                .ConfigureJsonOptions(JsonbSerializerOptions.Create())
                 .EnableDynamicJson()
                 .Build();
 
