@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   getTrackedResource,
   getTemplates,
+  getObservations,
   updateTrackedResourceSchedule,
 } from '../../entities/user/tracked-resource/api'
 
@@ -34,6 +35,7 @@ export default function TrackedResourcePage() {
   const queryClient = useQueryClient()
 
   const [schedule, setSchedule] = useState<Schedule>('day')
+  const [observationsPage, setObservationsPage] = useState(1)
 
   const resourceQuery = useQuery({
     queryKey: ['tracked-resource', id],
@@ -44,6 +46,12 @@ export default function TrackedResourcePage() {
   const templatesQuery = useQuery({
     queryKey: ['templates'],
     queryFn: getTemplates,
+  })
+
+  const observationsQuery = useQuery({
+    queryKey: ['observations', id, observationsPage],
+    queryFn: () => getObservations(id!, observationsPage, 10),
+    enabled: Boolean(id),
   })
 
   const resource = resourceQuery.data
@@ -116,6 +124,9 @@ export default function TrackedResourcePage() {
   )
 
   const dateLocale = i18n.language === 'ru' ? 'ru-RU' : 'en-US'
+  const totalPages = Math.ceil(
+    (observationsQuery.data?.totalCount ?? 0) / 10,
+  )
 
   return (
     <main className="mx-auto min-h-screen max-w-7xl px-6 py-8">
@@ -260,9 +271,94 @@ export default function TrackedResourcePage() {
           {t('resource.history')}
         </h2>
 
-        <p className="py-8 text-center text-gray-500 dark:text-gray-400">
-          {t('resource.historyEmpty')}
-        </p>
+        {observationsQuery.isLoading && (
+          <p className="py-6 text-center text-gray-500 dark:text-gray-400">
+            {i18n.language === 'ru'
+              ? 'Загрузка истории...'
+              : 'Loading history...'}
+          </p>
+        )}
+
+        {observationsQuery.isError && (
+          <p className="py-6 text-center text-red-500">
+            {i18n.language === 'ru'
+              ? 'Не удалось загрузить историю'
+              : 'Could not load history'}
+          </p>
+        )}
+
+        {observationsQuery.data && (
+          <>
+            {observationsQuery.data.items.length === 0 ? (
+              <p className="py-8 text-center text-gray-500 dark:text-gray-400">
+                {t('resource.historyEmpty')}
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {observationsQuery.data.items.map((item) => (
+                  <article
+                    key={item.id}
+                    className="rounded-lg border border-gray-200 p-4 dark:border-gray-700"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-medium text-gray-900 dark:text-white">
+                        {new Date(item.occuredAt).toLocaleString(dateLocale)}
+                      </p>
+
+                      <span className="text-sm text-gray-500 dark:text-gray-400">
+                        {item.snapshotSummary.length.toLocaleString(dateLocale)} bytes
+                      </span>
+                    </div>
+
+                    <p className="mt-2 break-all text-xs text-gray-500 dark:text-gray-400">
+                      SHA-256: {item.snapshotSummary.sha256Sum}
+                    </p>
+
+                    <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
+                      {item.diffSummary
+                        ? item.diffSummary.contentChanged
+                          ? i18n.language === 'ru'
+                            ? 'Обнаружены изменения'
+                            : 'Changes detected'
+                          : i18n.language === 'ru'
+                            ? 'Изменений нет'
+                            : 'No changes'
+                        : i18n.language === 'ru'
+                          ? 'Первое наблюдение'
+                          : 'First observation'}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {totalPages > 1 && (
+              <div className="mt-6 flex items-center justify-between gap-4">
+                <button
+                  type="button"
+                  onClick={() => setObservationsPage((page) => page - 1)}
+                  disabled={observationsPage <= 1}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 disabled:opacity-40 dark:border-gray-700 dark:text-gray-200"
+                >
+                  {i18n.language === 'ru' ? 'Назад' : 'Previous'}
+                </button>
+
+                <span className="text-sm text-gray-500 dark:text-gray-400">
+                  {observationsPage} / {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => setObservationsPage((page) => page + 1)}
+                  disabled={observationsPage >= totalPages}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 disabled:opacity-40 dark:border-gray-700 dark:text-gray-200"
+                >
+                  {i18n.language === 'ru' ? 'Вперёд' : 'Next'}
+                </button>
+              </div>
+            )}
+          </>
+        )}
       </section>
     </main>
   )

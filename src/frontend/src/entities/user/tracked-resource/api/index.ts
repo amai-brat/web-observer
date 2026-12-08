@@ -94,3 +94,41 @@ export const updateTrackedResourceSchedule = async (
     cronExpression,
   })
 }
+
+export interface FileSnapshotSummary {
+  $type: 'file'
+  sha256Sum: string
+  length: number
+}
+
+export interface FileDiffSummary {
+  $type: 'file'
+  contentChanged: boolean
+}
+
+export interface ObservationListItem {
+  id: string
+  occuredAt: string
+  snapshotSummary: FileSnapshotSummary
+  diffSummary: FileDiffSummary | null
+}
+
+export interface ObservationsResponse {
+  items: ObservationListItem[]
+  page: number
+  pageSize: number
+  totalCount: number
+}
+
+export const getObservations = async (
+  id: string,
+  page = 1,
+  pageSize = 10,
+): Promise<ObservationsResponse> => {
+  const { data } = await api.get<ObservationsResponse>(
+    `/api/v1/tracked-resources/${id}/observations`,
+    { params: { page, pageSize } },
+  )
+
+  return data
+}
