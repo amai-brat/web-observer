@@ -54,6 +54,7 @@ public class ListTrackedResourcesEndpoint : EndpointBase
                 CronExpression = r.CronExpression,
                 StartedAt = r.StartedAt,
                 EndedAt = r.EndedAt,
+                LastChangeAt = r.LastChangeAt,
                 LastObservationAt = r.LastObservationAt,
             })
             .ToList();
