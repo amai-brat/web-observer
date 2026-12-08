@@ -8,12 +8,15 @@ namespace WebObserver.CoreApi.Feature.Observations.GetSnapshot;
 /// </summary>
 public static class SnapshotMapper
 {
+    //public static readonly TimeSpan UrlExpiry = TimeSpan.FromMinutes(10); 
+    
     /// <summary>
     /// Преобразовать сущность в полиморфный DTO ответа.
     /// </summary>
     /// <param name="snapshot">Сущность снапшота.</param>
+    /// <param name="storage">Хранилище S3.</param>
     /// <returns>Полиморфный DTO ответа.</returns>
-    public static GetSnapshotResponse ToResponse(this ISnapshot snapshot)
+    public static GetSnapshotResponse ToResponse(this ISnapshot snapshot, IS3Storage storage)
         => snapshot switch
         {
             FileSnapshot fileSnapshot => new FileGetSnapshotResponse
@@ -23,7 +26,7 @@ public static class SnapshotMapper
                 Etag = fileSnapshot.Etag,
                 Sha256Sum = fileSnapshot.Sha256Sum,
                 Length = fileSnapshot.Length,
-                ContentBase64 = "stub" //Convert.ToBase64String(buffer.ToArray()),
+                PresignedUrl = "stub" // await storage.GetPresignedUrlAsync(fileSnapshot.ObjectKey, UrlExpiry, default)
             },
             _ => throw new NotSupportedException($"Тип снапшота '{snapshot.GetType().Name}' не поддерживается.")
         };

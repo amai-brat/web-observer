@@ -13,8 +13,6 @@ namespace WebObserver.CoreApi.Feature.Observations.GetSnapshot;
 /// </summary>
 public class GetSnapshotEndpoint : EndpointBase
 {
-    //private const long InlineContentLimitBytes = 64 * 1024;
-
     /// <inheritdoc />
     public override string Name => "GetSnapshot";
     
@@ -70,16 +68,6 @@ public class GetSnapshotEndpoint : EndpointBase
                 detail: $"Снимок для наблюдения с идентификатором {observationId} не найден.");
         }
 
-        // if (snapshot.Length > InlineContentLimitBytes)
-        // {
-        //     var content = await storage.GetAsync(snapshot.ObjectKey, cancellationToken);
-        //     return TypedResults.File(content, "application/octet-stream", $"snapshot-{observationId}");
-        // }
-        //
-        // await using var stream = await storage.GetAsync(snapshot.ObjectKey, cancellationToken);
-        // using MemoryStream buffer = new();
-        // await stream.CopyToAsync(buffer, cancellationToken);
-
-        return TypedResults.Ok(snapshot.ToResponse());
+        return TypedResults.Ok(snapshot.ToResponse(storage));
     }
 }

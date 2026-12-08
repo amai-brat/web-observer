@@ -41,7 +41,7 @@ public class FileGetSnapshotResponse : GetSnapshotResponse
     public long Length { get; init; }
 
     /// <summary>
-    /// Содержимое снимка в base64.
+    /// Ссылка на содержимое снимка.
     /// </summary>
-    public string ContentBase64 { get; init; } = string.Empty;
+    public string PresignedUrl { get; init; } = string.Empty;
 }

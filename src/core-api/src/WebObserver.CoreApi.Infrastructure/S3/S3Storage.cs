@@ -38,4 +38,18 @@ public class S3Storage : IS3Storage
 
         return response.ResponseStream;
     }
+
+    /// <inheritdoc />
+    public async Task<string> GetPresignedUrlAsync(string objectKey, TimeSpan expiry, CancellationToken cancellationToken = default)
+    {
+        var request = new GetPreSignedUrlRequest
+        {
+            BucketName = _bucket,
+            Key = objectKey,
+            Verb = HttpVerb.GET,
+            Expires = DateTime.UtcNow.Add(expiry)
+        };
+
+        return await _client.GetPreSignedURLAsync(request); 
+    }
 }
