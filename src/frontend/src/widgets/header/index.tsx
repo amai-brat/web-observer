@@ -47,21 +47,8 @@ export default function Header() {
           WebObserver
         </Link>
 
-        <nav className="flex flex-wrap items-center gap-5">
-          <NavLink
-            to="/"
-            className={({ isActive }) =>
-              `text-sm ${
-                isActive
-                  ? 'font-semibold text-blue-600'
-                  : 'text-gray-600 hover:text-blue-600 dark:text-gray-300'
-              }`
-            }
-          >
-            {t('header.home')}
-          </NavLink>
-
-          {accessToken && (
+        {accessToken && (
+          <nav className="flex flex-wrap items-center gap-5">
             <NavLink
               to="/home"
               className={({ isActive }) =>
@@ -72,10 +59,10 @@ export default function Header() {
                 }`
               }
             >
-              {t('header.resources')}
+              {language === 'ru' ? 'Главная' : 'Home'}
             </NavLink>
-          )}
-        </nav>
+          </nav>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

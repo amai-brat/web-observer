@@ -28,15 +28,15 @@ function getSchedule(cron: string): Schedule | null {
 
 function formatDate(value: string | null, fallback: string) {
   if (!value) return fallback
-
   return new Date(value).toLocaleString()
 }
 
 export default function HomePage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
 
   const [isFormOpen, setIsFormOpen] = useState(false)
+  const [resourceToDelete, setResourceToDelete] = useState<string | null>(null)
   const [templateId, setTemplateId] = useState('')
   const [url, setUrl] = useState('')
   const [schedule, setSchedule] = useState<Schedule>('day')
@@ -133,8 +133,22 @@ export default function HomePage() {
   }
 
   const handleDeleteResource = (id: string) => {
-    if (window.confirm(t('home.deleteConfirm'))) {
-      deleteMutation.mutate(id)
+    setResourceToDelete(id)
+  }
+
+  const confirmDeleteResource = () => {
+    if (!resourceToDelete) return
+    deleteMutation.mutate(resourceToDelete, {
+      onSuccess: () => setResourceToDelete(null),
+    })
+  }
+
+  const handleCopyLink = async (fileUrl: string) => {
+    try {
+      await navigator.clipboard.writeText(fileUrl)
+      toast.success(i18n.language === 'ru' ? 'Ссылка скопирована' : 'Link copied')
+    } catch {
+      toast.error(i18n.language === 'ru' ? 'Не удалось скопировать ссылку' : 'Could not copy link')
     }
   }
 
@@ -177,7 +191,9 @@ export default function HomePage() {
   }
 
   const getScheduleLabel = (cron: string) => {
-    const item = schedules.find((scheduleItem) => scheduleItem.cron === cron)
+    const item = schedules.find(
+      (scheduleItem) => scheduleItem.cron === cron,
+    )
 
     return item ? t(item.labelKey) : cron
   }
@@ -186,7 +202,7 @@ export default function HomePage() {
   const hasError = templatesQuery.isError || resourcesQuery.isError
 
   return (
-    <main className="mx-auto min-h-screen max-w-7xl px-6 py-8">
+    <main className="mx-auto min-h-screen max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
@@ -212,9 +228,23 @@ export default function HomePage() {
       </div>
 
       {isFormOpen && (
-        <section className="mb-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-900">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setIsFormOpen(false)
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-resource-title"
+            className="my-auto w-full max-w-xl rounded-xl border border-gray-200 bg-white p-5 shadow-xl dark:border-gray-700 dark:bg-gray-900 sm:p-6"
+          >
           <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+            <h2
+              id="create-resource-title"
+              className="text-xl font-semibold text-gray-900 dark:text-white"
+            >
               {t('home.addResource')}
             </h2>
 
@@ -282,7 +312,7 @@ export default function HomePage() {
                   onChange={(event) => setSaveToStorage(event.target.checked)}
                   className="h-4 w-4"
                 />
-                Сохранять снапшоты в хранилище
+                {t('home.saveSnapshots')}
               </label>
             )}
 
@@ -334,7 +364,8 @@ export default function HomePage() {
               </button>
             </div>
           </form>
-        </section>
+          </section>
+        </div>
       )}
 
       <section className="mb-6 rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
@@ -445,7 +476,111 @@ export default function HomePage() {
             {t('home.resourcesFound')}: {filteredResources.length}
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          {/* Мобильное отображение: карточки */}
+          <div className="space-y-3 md:hidden">
+            {filteredResources.length === 0 ? (
+              <div className="rounded-xl border border-gray-200 px-5 py-12 text-center text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                {resources.length === 0
+                  ? t('home.empty')
+                  : t('home.noResults')}
+              </div>
+            ) : (
+              filteredResources.map((resource) => {
+                const template = templates.find(
+                  (item) => item.id === resource.templateId,
+                )
+
+                return (
+                  <article
+                    key={resource.id}
+                    className="min-w-0 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
+                  >
+                    <div className="mb-3">
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        {t('home.template')}
+                      </p>
+                      <p className="font-medium text-gray-900 dark:text-white">
+                        {template?.name ?? resource.templateId}
+                      </p>
+                    </div>
+
+                    <div className="mb-3 min-w-0">
+                      <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">
+                        {t('home.resource')}
+                      </p>
+                      <div className="flex min-w-0 items-start gap-2">
+                        <Link
+                          to={`/tracked-resource/${resource.id}`}
+                          className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400"
+                        >
+                          {resource.fileUrl}
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyLink(resource.fileUrl)}
+                          className="shrink-0 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                        >
+                          {i18n.language === 'ru' ? 'Копировать' : 'Copy'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 border-t border-gray-200 py-3 text-sm dark:border-gray-800">
+                      <div className="min-w-0">
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {t('home.lastCheck')}
+                        </p>
+                        <p className="mt-1 break-words text-gray-700 dark:text-gray-300">
+                          {formatDate(
+                            resource.lastObservationAt,
+                            t('home.notChecked'),
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {t('home.lastChanged')}
+                        </p>
+                        <p className="mt-1 break-words text-gray-700 dark:text-gray-300">
+                          {formatDate(
+                            resource.lastChangeAt,
+                            t('home.noData'),
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mb-3">
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        {t('home.schedule')}
+                      </p>
+                      <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">
+                        {getScheduleLabel(resource.cronExpression)}
+                      </p>
+                      <p className="text-xs text-gray-400">
+                        {resource.cronExpression}
+                      </p>
+                    </div>
+
+                    <div className="border-t border-gray-200 pt-3 dark:border-gray-800">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteResource(resource.id)}
+                        disabled={deleteMutation.isPending}
+                        className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50"
+                      >
+                        {t('common.delete')}
+                      </button>
+                    </div>
+                  </article>
+                )
+              })
+            )}
+          </div>
+
+          {/* Десктопное отображение: таблица */}
+          <div className="hidden overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800 md:block">
             <table className="w-full min-w-[1000px] text-left">
               <thead className="bg-gray-100 dark:bg-gray-900">
                 <tr>
@@ -498,12 +633,21 @@ export default function HomePage() {
                         </td>
 
                         <td className="px-5 py-4">
-                          <Link
-                            to={`/tracked-resource/${resource.id}`}
-                            className="break-all font-medium text-blue-600 hover:underline dark:text-blue-400"
-                          >
-                            {resource.fileUrl}
-                          </Link>
+                          <div className="flex min-w-0 items-start gap-2">
+                            <Link
+                              to={`/tracked-resource/${resource.id}`}
+                              className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400"
+                            >
+                              {resource.fileUrl}
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyLink(resource.fileUrl)}
+                              className="shrink-0 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                            >
+                              {i18n.language === 'ru' ? 'Копировать' : 'Copy'}
+                            </button>
+                          </div>
                         </td>
 
                         <td className="px-5 py-4 text-gray-600 dark:text-gray-300">
@@ -547,6 +691,52 @@ export default function HomePage() {
             </table>
           </div>
         </>
+      )}
+
+      {resourceToDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setResourceToDelete(null)
+          }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-resource-title"
+            className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-xl dark:border-gray-700 dark:bg-gray-900"
+          >
+            <h2
+              id="delete-resource-title"
+              className="text-lg font-semibold text-gray-900 dark:text-white"
+            >
+              {t('common.delete')}
+            </h2>
+            <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">
+              {t('home.deleteConfirm')}
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setResourceToDelete(null)}
+                disabled={deleteMutation.isPending}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteResource}
+                disabled={deleteMutation.isPending}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {deleteMutation.isPending
+                  ? (i18n.language === 'ru' ? 'Удаление...' : 'Deleting...')
+                  : t('common.delete')}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
     </main>
   )

@@ -5,11 +5,12 @@ import { toast } from 'react-toastify'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
 
-import { useSignup } from '../../features/auth/model/hooks'
+import { useSignup, useSignin } from '../../features/auth/model/hooks'
 
 export default function SignupPage() {
   const navigate = useNavigate()
   const signup = useSignup()
+  const signin = useSignin()
   const { t, i18n } = useTranslation()
 
   const [name, setName] = useState('')
@@ -19,15 +20,14 @@ export default function SignupPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
+    const normalizedEmail = email.trim()
+
     try {
       await signup.mutateAsync({
         name: name.trim(),
-        email: email.trim(),
+        email: normalizedEmail,
         password,
       })
-
-      toast.success(t('auth.signupSuccess'))
-      navigate('/signin')
     } catch (error) {
       if (axios.isAxiosError(error)) {
         if (error.response?.status === 409) {
@@ -50,8 +50,34 @@ export default function SignupPage() {
       }
 
       toast.error(t('auth.signupError'))
+      return
+    }
+
+    try {
+      await signin.mutateAsync({
+        email: normalizedEmail,
+        password,
+      })
+
+      toast.success(
+        i18n.language === 'ru'
+          ? 'Регистрация завершена! Вы вошли в аккаунт.'
+          : 'Registration completed! You are now signed in.',
+      )
+
+      navigate('/home', { replace: true })
+    } catch {
+      toast.info(
+        i18n.language === 'ru'
+          ? 'Аккаунт создан. Не удалось выполнить автоматический вход — войдите вручную.'
+          : 'Your account was created, but automatic sign-in failed. Please sign in manually.',
+      )
+
+      navigate('/signin', { replace: true })
     }
   }
+
+  const isPending = signup.isPending || signin.isPending
 
   return (
     <main className="flex min-h-[calc(100vh-64px)] items-center justify-center px-4 py-10">
@@ -130,10 +156,10 @@ export default function SignupPage() {
 
           <button
             type="submit"
-            disabled={signup.isPending}
+            disabled={isPending}
             className="w-full rounded-lg bg-blue-600 px-4 py-3 font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {signup.isPending
+            {isPending
               ? t('auth.signingUp')
               : t('auth.signupButton')}
           </button>

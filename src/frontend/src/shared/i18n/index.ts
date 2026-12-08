@@ -1,6 +1,7 @@
 
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import { useAppStore } from '../config/store'
 
 const resources = {
   ru: {
@@ -12,7 +13,7 @@ const resources = {
         signup: 'Регистрация',
         logout: 'Выйти',
       },
-            auth: {
+      auth: {
         signinTitle: 'Вход',
         signinSubtitle: 'Войдите в свой аккаунт WebObserver',
         signinButton: 'Войти',
@@ -34,8 +35,7 @@ const resources = {
         haveAccount: 'Уже есть аккаунт?',
         signupLink: 'Зарегистрироваться',
         signinLink: 'Войти',
-        },
-
+      },
       common: {
         save: 'Сохранить',
         cancel: 'Отмена',
@@ -45,7 +45,6 @@ const resources = {
         add: 'Добавить',
         close: 'Закрыть',
       },
-
       home: {
         search: 'Поиск ресурсов',
         searchPlaceholder: 'Введите название или URL...',
@@ -73,9 +72,9 @@ const resources = {
         noData: 'Нет данных',
         addSuccess: 'Ресурс успешно добавлен!',
         deleteConfirm: 'Вы действительно хотите удалить этот ресурс?',
+        saveSnapshots: 'Сохранять снапшоты в хранилище',
         deleteSuccess: 'Ресурс успешно удалён!',
       },
-
       resource: {
         information: 'Информация о ресурсе',
         name: 'Название',
@@ -90,8 +89,8 @@ const resources = {
         historyEmpty: 'История наблюдений пока пуста.',
         changesFound: 'Обнаружены изменения',
         noChanges: 'Без изменений',
-        diff: 'Diff',
-        snapshot: 'Snapshot',
+        diff: 'Различия',
+        snapshot: 'Снимок',
         view: 'Посмотреть',
         page: 'Страница',
         of: 'из',
@@ -99,7 +98,6 @@ const resources = {
         next: 'Далее',
         close: 'Закрыть',
       },
-
       schedule: {
         day: 'Каждый день',
         week: 'Каждую неделю',
@@ -107,7 +105,6 @@ const resources = {
       },
     },
   },
-
   en: {
     translation: {
       header: {
@@ -117,30 +114,29 @@ const resources = {
         signup: 'Sign up',
         logout: 'Log out',
       },
-            auth: {
-  signinTitle: 'Sign in',
-  signinSubtitle: 'Sign in to your WebObserver account',
-  signinButton: 'Sign in',
-  signingIn: 'Signing in...',
-  signinSuccess: 'You have successfully signed in!',
-  signinError: 'Could not sign in. Check your email and password.',
-  signupTitle: 'Sign up',
-  signupSubtitle: 'Create a WebObserver account',
-  signupButton: 'Sign up',
-  signingUp: 'Signing up...',
-  signupSuccess: 'Registration completed successfully!',
-  signupError: 'Could not register. Check the information you entered.',
-  email: 'Email',
-  password: 'Password',
-  passwordPlaceholder: 'Enter your password',
-  name: 'Name',
-  namePlaceholder: 'Your name',
-  noAccount: "Don't have an account?",
-  haveAccount: 'Already have an account?',
-  signupLink: 'Sign up',
-  signinLink: 'Sign in',
-},
-
+      auth: {
+        signinTitle: 'Sign in',
+        signinSubtitle: 'Sign in to your WebObserver account',
+        signinButton: 'Sign in',
+        signingIn: 'Signing in...',
+        signinSuccess: 'You have successfully signed in!',
+        signinError: 'Could not sign in. Check your email and password.',
+        signupTitle: 'Sign up',
+        signupSubtitle: 'Create a WebObserver account',
+        signupButton: 'Sign up',
+        signingUp: 'Signing up...',
+        signupSuccess: 'Registration completed successfully!',
+        signupError: 'Could not register. Check the information you entered.',
+        email: 'Email',
+        password: 'Password',
+        passwordPlaceholder: 'Enter your password',
+        name: 'Name',
+        namePlaceholder: 'Your name',
+        noAccount: "Don't have an account?",
+        haveAccount: 'Already have an account?',
+        signupLink: 'Sign up',
+        signinLink: 'Sign in',
+      },
       common: {
         save: 'Save',
         cancel: 'Cancel',
@@ -150,7 +146,6 @@ const resources = {
         add: 'Add',
         close: 'Close',
       },
-
       home: {
         title: 'My tracked resources',
         subtitle: 'Manage your resources and track changes.',
@@ -179,8 +174,8 @@ const resources = {
         resetFilters: 'Reset filters',
         resourcesFound: 'Resources found',
         noResults: 'No resources match the selected filters',
+        saveSnapshots: 'Save snapshots to storage',
       },
-
       resource: {
         information: 'Resource information',
         name: 'Name',
@@ -204,7 +199,6 @@ const resources = {
         next: 'Next',
         close: 'Close',
       },
-
       schedule: {
         day: 'Every day',
         week: 'Every week',
@@ -218,7 +212,7 @@ i18n
   .use(initReactI18next)
   .init({
     resources,
-    lng: 'ru',
+    lng: useAppStore.getState().language,
     fallbackLng: 'ru',
     interpolation: {
       escapeValue: false,

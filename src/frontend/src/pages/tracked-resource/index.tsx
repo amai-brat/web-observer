@@ -1,4 +1,4 @@
-
+﻿
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
@@ -9,6 +9,8 @@ import {
   getTrackedResource,
   getTemplates,
   getObservations,
+  getDiff,
+  getSnapshot,
   updateTrackedResourceSchedule,
 } from '../../entities/user/tracked-resource/api'
 
@@ -20,8 +22,8 @@ const schedules = [
 
 type Schedule = (typeof schedules)[number]['value']
 
-function getScheduleFromCron(cron: string): Schedule {
-  return schedules.find((item) => item.cron === cron)?.value ?? 'day'
+function getScheduleFromCron(cron: string): Schedule | null {
+  return schedules.find((item) => item.cron === cron)?.value ?? null
 }
 
 function formatDate(value: string | null, fallback: string) {
@@ -34,8 +36,12 @@ export default function TrackedResourcePage() {
   const { id } = useParams<{ id: string }>()
   const queryClient = useQueryClient()
 
-  const [schedule, setSchedule] = useState<Schedule>('day')
+  const [schedule, setSchedule] = useState<Schedule | null>('day')
   const [observationsPage, setObservationsPage] = useState(1)
+  const [activeObservation, setActiveObservation] = useState<{
+    id: string
+    type: 'diff' | 'snapshot'
+  } | null>(null)
 
   const resourceQuery = useQuery({
     queryKey: ['tracked-resource', id],
@@ -54,6 +60,18 @@ export default function TrackedResourcePage() {
     enabled: Boolean(id),
   })
 
+  const diffQuery = useQuery({
+    queryKey: ['observation-diff', id, activeObservation?.id],
+    queryFn: () => getDiff(id!, activeObservation!.id),
+    enabled: Boolean(id && activeObservation?.type === 'diff'),
+  })
+
+  const snapshotQuery = useQuery({
+    queryKey: ['observation-snapshot', id, activeObservation?.id],
+    queryFn: () => getSnapshot(id!, activeObservation!.id),
+    enabled: Boolean(id && activeObservation?.type === 'snapshot'),
+  })
+
   const resource = resourceQuery.data
   const templates = templatesQuery.data?.templates ?? []
 
@@ -68,8 +86,13 @@ export default function TrackedResourcePage() {
   )
 
   const updateMutation = useMutation({
-    mutationFn: () =>
-      updateTrackedResourceSchedule(id!, selectedSchedule!.cron),
+    mutationFn: () => {
+      if (!selectedSchedule) {
+        throw new Error('No supported schedule selected')
+      }
+
+      return updateTrackedResourceSchedule(id!, selectedSchedule.cron)
+    },
 
     onSuccess: async () => {
       await queryClient.invalidateQueries({
@@ -96,7 +119,9 @@ export default function TrackedResourcePage() {
     return (
       <main className="mx-auto min-h-screen max-w-7xl px-6 py-10">
         <p className="text-gray-500 dark:text-gray-400">
-          {i18n.language === 'ru' ? 'Загрузка ресурса...' : 'Loading resource...'}
+          {i18n.language === 'ru'
+            ? 'Загрузка ресурса...'
+            : 'Loading resource...'}
         </p>
       </main>
     )
@@ -124,6 +149,7 @@ export default function TrackedResourcePage() {
   )
 
   const dateLocale = i18n.language === 'ru' ? 'ru-RU' : 'en-US'
+
   const totalPages = Math.ceil(
     (observationsQuery.data?.totalCount ?? 0) / 10,
   )
@@ -231,12 +257,22 @@ export default function TrackedResourcePage() {
 
           <select
             id="schedule"
-            value={schedule}
+            value={schedule ?? ''}
             onChange={(event) =>
-              setSchedule(event.target.value as Schedule)
+              setSchedule(
+                event.target.value
+                  ? (event.target.value as Schedule)
+                  : null,
+              )
             }
             className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
           >
+            <option value="" disabled>
+              {i18n.language === 'ru'
+                ? 'Неизвестное расписание — выберите новое'
+                : 'Unknown schedule — select a new one'}
+            </option>
+
             {schedules.map((item) => (
               <option key={item.value} value={item.value}>
                 {t(`schedule.${item.value}`)}
@@ -245,15 +281,24 @@ export default function TrackedResourcePage() {
           </select>
 
           <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-            Cron: {selectedSchedule?.cron}
+            Cron: {selectedSchedule?.cron ?? resource.cronExpression}
           </p>
+
+          {!selectedSchedule && (
+            <p className="mt-2 text-sm text-amber-600 dark:text-amber-400">
+              {i18n.language === 'ru'
+                ? 'Текущее расписание не поддерживается редактором. Выберите новое, только если хотите его изменить.'
+                : 'The current schedule is not supported by this editor. Select a new one only if you want to change it.'}
+            </p>
+          )}
 
           <button
             type="button"
             onClick={() => updateMutation.mutate()}
             disabled={
               updateMutation.isPending ||
-              selectedSchedule?.cron === resource.cronExpression
+              !selectedSchedule ||
+              selectedSchedule.cron === resource.cronExpression
             }
             className="mt-5 rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -327,6 +372,40 @@ export default function TrackedResourcePage() {
                           ? 'Первое наблюдение'
                           : 'First observation'}
                     </p>
+
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {item.diffSummary && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveObservation({
+                              id: item.id,
+                              type: 'diff',
+                            })
+                          }
+                          className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                        >
+                          {i18n.language === 'ru'
+                            ? 'Показать diff'
+                            : 'View diff'}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveObservation({
+                            id: item.id,
+                            type: 'snapshot',
+                          })
+                        }
+                        className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                      >
+                        {i18n.language === 'ru'
+                          ? 'Показать снимок'
+                          : 'View snapshot'}
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>
@@ -360,6 +439,205 @@ export default function TrackedResourcePage() {
           </>
         )}
       </section>
+
+      {activeObservation && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="presentation"
+          onClick={() => setActiveObservation(null)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="observation-modal-title"
+            className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-gray-200 bg-white p-6 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-5 flex items-center justify-between gap-4">
+              <h2
+                id="observation-modal-title"
+                className="text-xl font-semibold text-gray-900 dark:text-white"
+              >
+                {activeObservation.type === 'diff'
+                  ? i18n.language === 'ru'
+                    ? 'Изменения'
+                    : 'Changes'
+                  : i18n.language === 'ru'
+                    ? 'Снимок ресурса'
+                    : 'Resource snapshot'}
+              </h2>
+
+              <button
+                type="button"
+                onClick={() => setActiveObservation(null)}
+                className="rounded-md px-3 py-1 text-2xl text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+                aria-label={i18n.language === 'ru' ? 'Закрыть' : 'Close'}
+              >
+                ×
+              </button>
+            </div>
+
+            {activeObservation.type === 'diff' && (
+              <>
+                {diffQuery.isLoading && (
+                  <p className="text-gray-500">
+                    {i18n.language === 'ru'
+                      ? 'Загрузка изменений...'
+                      : 'Loading changes...'}
+                  </p>
+                )}
+
+                {diffQuery.isError && (
+                  <p className="text-red-500">
+                    {i18n.language === 'ru'
+                      ? 'Не удалось загрузить изменения'
+                      : 'Could not load changes'}
+                  </p>
+                )}
+
+                {diffQuery.data && (
+                  <div className="space-y-4 text-sm text-gray-700 dark:text-gray-300">
+                    <p>
+                      {i18n.language === 'ru'
+                        ? 'Содержимое изменилось:'
+                        : 'Content changed:'}{' '}
+                      <strong>
+                        {diffQuery.data.payload.contentChanged
+                          ? i18n.language === 'ru'
+                            ? 'Да'
+                            : 'Yes'
+                          : i18n.language === 'ru'
+                            ? 'Нет'
+                            : 'No'}
+                      </strong>
+                    </p>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                        <p className="mb-2 font-semibold">ETag</p>
+                        <p className="break-all">
+                          {i18n.language === 'ru' ? 'До' : 'Before'}:{' '}
+                          {diffQuery.data.payload.etagChangedFrom ?? '—'}
+                        </p>
+                        <p className="break-all">
+                          {i18n.language === 'ru' ? 'После' : 'After'}:{' '}
+                          {diffQuery.data.payload.etagChangedTo ?? '—'}
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                        <p className="mb-2 font-semibold">SHA-256</p>
+                        <p className="break-all">
+                          {i18n.language === 'ru' ? 'До' : 'Before'}:{' '}
+                          {diffQuery.data.payload.sha256ChangedFrom ?? '—'}
+                        </p>
+                        <p className="break-all">
+                          {i18n.language === 'ru' ? 'После' : 'After'}:{' '}
+                          {diffQuery.data.payload.sha256ChangedTo ?? '—'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="break-all text-xs text-gray-500">
+                      Observation: {diffQuery.data.observationId}
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+
+            {activeObservation.type === 'snapshot' && (
+              <>
+                {snapshotQuery.isLoading && (
+                  <p className="text-gray-500">
+                    {i18n.language === 'ru'
+                      ? 'Загрузка снимка...'
+                      : 'Loading snapshot...'}
+                  </p>
+                )}
+
+                {snapshotQuery.isError && (
+                  <p className="text-red-500">
+                    {i18n.language === 'ru'
+                      ? 'Не удалось загрузить снимок'
+                      : 'Could not load snapshot'}
+                  </p>
+                )}
+
+                {snapshotQuery.data?.kind === 'json' && (
+                  <div className="space-y-3 text-sm text-gray-700 dark:text-gray-300">
+                    <p className="break-all">
+                      SHA-256: {snapshotQuery.data.data.sha256Sum}
+                    </p>
+
+                    <p>
+                      {i18n.language === 'ru' ? 'Размер' : 'Size'}:{' '}
+                      {snapshotQuery.data.data.length.toLocaleString(dateLocale)} bytes
+                    </p>
+
+                    <p className="break-all">
+                      ETag: {snapshotQuery.data.data.etag ?? '—'}
+                    </p>
+
+                    <p>
+                      {i18n.language === 'ru'
+                        ? 'Время наблюдения'
+                        : 'Observed at'}:{' '}
+                      {new Date(
+                        snapshotQuery.data.data.occuredAt,
+                      ).toLocaleString(dateLocale)}
+                    </p>
+
+                    <a
+                      href={snapshotQuery.data.data.presignedUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-block text-blue-600 hover:underline dark:text-blue-400"
+                    >
+                      {i18n.language === 'ru'
+                        ? 'Открыть сохранённый файл'
+                        : 'Open stored file'}
+                    </a>
+                  </div>
+                )}
+
+                {snapshotQuery.data?.kind === 'file' && (
+                  <div className="space-y-3 text-sm text-gray-700 dark:text-gray-300">
+                    <p>
+                      {i18n.language === 'ru'
+                        ? 'Снимок возвращён как файл.'
+                        : 'The snapshot was returned as a file.'}
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const snapshot = snapshotQuery.data
+
+                        if (!snapshot || snapshot.kind !== 'file') return
+
+                        const url = URL.createObjectURL(snapshot.blob)
+                        const link = document.createElement('a')
+
+                        link.href = url
+                        link.download = snapshot.filename
+                        link.click()
+
+                        URL.revokeObjectURL(url)
+                      }}
+                      className="rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
+                    >
+                      {i18n.language === 'ru'
+                        ? 'Скачать снимок'
+                        : 'Download snapshot'}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      )}
     </main>
   )
 }

@@ -1,4 +1,4 @@
-
+﻿
 import { api } from '../../../../shared/api/axios'
 
 export interface Template {
@@ -131,4 +131,67 @@ export const getObservations = async (
   )
 
   return data
+}
+
+export interface FileDiffPayload {
+  $type: 'file'
+  contentChanged: boolean
+  etagChangedFrom: string | null
+  etagChangedTo: string | null
+  sha256ChangedFrom: string | null
+  sha256ChangedTo: string | null
+}
+
+export interface GetDiffResponse {
+  observationId: string
+  firstObservationId: string
+  payload: FileDiffPayload
+}
+
+export interface FileSnapshotResponse {
+  $type: 'file'
+  etag: string | null
+  sha256Sum: string
+  length: number
+  presignedUrl: string
+  observationId: string
+  occuredAt: string
+}
+
+export type SnapshotResult =
+  | { kind: 'json'; data: FileSnapshotResponse }
+  | { kind: 'file'; blob: Blob; filename: string }
+
+export const getDiff = async (
+  id: string,
+  observationId: string,
+): Promise<GetDiffResponse> => {
+  const { data } = await api.get<GetDiffResponse>(
+    `/api/v1/tracked-resources/${id}/observations/${observationId}/diff`,
+  )
+  return data
+}
+
+export const getSnapshot = async (
+  id: string,
+  observationId: string,
+): Promise<SnapshotResult> => {
+  const response = await api.get<Blob>(
+    `/api/v1/tracked-resources/${id}/observations/${observationId}/snapshot`,
+    { responseType: 'blob' },
+  )
+
+  const contentType = String(response.headers['content-type'] ?? '')
+  if (contentType.includes('application/json')) {
+    const data = JSON.parse(await response.data.text()) as FileSnapshotResponse
+    return { kind: 'json', data }
+  }
+
+  const disposition = response.headers['content-disposition'] ?? ''
+  const filenameMatch = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i)
+  const filename = filenameMatch?.[1]
+    ? decodeURIComponent(filenameMatch[1].replace(/"$/, ''))
+    : 'snapshot'
+
+  return { kind: 'file', blob: response.data, filename }
 }
