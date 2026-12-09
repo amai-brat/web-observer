@@ -48,6 +48,13 @@ internal class TrackedResourceConfiguration : IEntityTypeConfiguration<TrackedRe
         builder.Property(x => x.LockedUntil)
             .HasColumnName("locked_until");
 
+        builder.Property(x => x.NextRunAt)
+            .HasColumnName("next_run_at");
+
+        builder.Property(x => x.ConsecutiveFailures)
+            .HasColumnName("consecutive_failures")
+            .HasDefaultValue(0);
+
         builder.Property(x => x.SaveToStorage)
             .HasColumnName("save_to_storage");
 
@@ -72,6 +79,11 @@ internal class TrackedResourceConfiguration : IEntityTypeConfiguration<TrackedRe
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => x.UserId);
+
+        // Частичный индекс по сроку следующего запуска: коллектор выбирает только активные задачи.
+        builder.HasIndex(x => x.NextRunAt)
+            .HasDatabaseName("ix_tracked_resources_due")
+            .HasFilter("is_deleted = false AND ended_at IS NULL");
     }
 }
 

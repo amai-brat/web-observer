@@ -124,6 +124,7 @@ public class TrackedResourcesEndpointsTests
         Assert.Equal(1, resource.TemplateId);
         Assert.Equal("0 12 * * *", resource.CronExpression);
         Assert.Equal("https://example.com/file.txt", resource.FileUrl);
+        Assert.NotNull(resource.NextRunAt);
     }
 
     [Fact]

@@ -29,7 +29,7 @@ public class FileSnapshot : ISnapshot
     public required long Length { get; init; }
 
     /// <summary>
-    /// Ключ объекта в S3-хранилище.
+    /// Ключ объекта в S3-хранилище. Null, если сохранение содержимого отключено.
     /// </summary>
-    public required string ObjectKey { get; init; }
+    public string? ObjectKey { get; init; }
 }

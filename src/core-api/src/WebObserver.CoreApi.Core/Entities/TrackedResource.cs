@@ -66,6 +66,17 @@ public abstract class TrackedResource
     public DateTimeOffset? LockedUntil { get; set; }
 
     /// <summary>
+    /// Момент следующего планового наблюдения, вычисленный по cron-выражению.
+    /// Используется коллектором для выборки задач, у которых подошёл срок.
+    /// </summary>
+    public DateTimeOffset? NextRunAt { get; set; }
+
+    /// <summary>
+    /// Количество последовательных неудачных наблюдений. Используется для экспоненциального backoff.
+    /// </summary>
+    public int ConsecutiveFailures { get; set; }
+
+    /// <summary>
     /// Сохранять ли снапшоты в S3-хранилище.
     /// </summary>
     public bool? SaveToStorage { get; set; }

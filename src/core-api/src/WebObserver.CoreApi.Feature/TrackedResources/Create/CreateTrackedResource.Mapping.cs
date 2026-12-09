@@ -1,5 +1,6 @@
 ﻿using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Core.Entities;
+using WebObserver.CoreApi.Feature.Scheduling;
 
 namespace WebObserver.CoreApi.Feature.TrackedResources.Create;
 
@@ -23,6 +24,7 @@ public static class TrackedResourceMapper
                 UserId = currentUser.Id,
                 TemplateId = template.Id,
                 CronExpression = file.CronExpression,
+                NextRunAt = CronSchedule.GetNextOccurrence(file.CronExpression, DateTimeOffset.UtcNow),
                 SaveToStorage = file.SaveToStorage,
                 FileUrl = file.FileUrl,
             },
