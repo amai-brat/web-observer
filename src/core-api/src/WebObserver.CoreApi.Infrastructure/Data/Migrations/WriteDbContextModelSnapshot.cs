@@ -17,7 +17,7 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206170826_Init";
+    public override string LastMigrationId => "20261208161819_AddSchedulingFields";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -68,7 +68,6 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("length");
 
                 b.Property<string>("ObjectKey")
-                    .IsRequired()
                     .HasMaxLength(1024)
                     .HasColumnType("character varying(1024)")
                     .HasColumnName("object_key");
@@ -170,6 +169,12 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<int>("ConsecutiveFailures")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("consecutive_failures");
+
                 b.Property<string>("CronExpression")
                     .IsRequired()
                     .HasMaxLength(128)
@@ -201,6 +206,10 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("locked_until");
 
+                b.Property<DateTimeOffset?>("NextRunAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_run_at");
+
                 b.Property<bool?>("SaveToStorage")
                     .HasColumnType("boolean")
                     .HasColumnName("save_to_storage");
@@ -225,6 +234,10 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_tracked_resources");
+
+                b.HasIndex("NextRunAt")
+                    .HasDatabaseName("ix_tracked_resources_due")
+                    .HasFilter("is_deleted = false AND ended_at IS NULL");
 
                 b.HasIndex("TemplateId")
                     .HasDatabaseName("ix_tracked_resources_template_id");

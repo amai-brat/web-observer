@@ -56,6 +56,7 @@ public class ListTrackedResourcesEndpoint : EndpointBase
                 EndedAt = r.EndedAt,
                 LastChangeAt = r.LastChangeAt,
                 LastObservationAt = r.LastObservationAt,
+                NextRunAt = r.NextRunAt,
             })
             .ToList();
 

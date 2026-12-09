@@ -39,6 +39,11 @@ public record TrackedResourceListItem
     /// Дата и время последнего наблюдения.
     /// </summary>
     public DateTimeOffset? LastObservationAt { get; init; }
+
+    /// <summary>
+    /// Дата и время следующего планового наблюдения.
+    /// </summary>
+    public DateTimeOffset? NextRunAt { get; init; }
 }
 
 /// <summary>

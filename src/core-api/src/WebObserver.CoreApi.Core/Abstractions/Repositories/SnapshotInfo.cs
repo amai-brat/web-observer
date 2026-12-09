@@ -31,7 +31,7 @@ public sealed class SnapshotInfo
     public required long Length { get; init; }
 
     /// <summary>
-    /// Ключ объекта в S3-хранилище.
+    /// Ключ объекта в S3-хранилище. Null, если содержимое не сохранялось.
     /// </summary>
-    public required string ObjectKey { get; init; }
+    public string? ObjectKey { get; init; }
 }

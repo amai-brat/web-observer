@@ -45,6 +45,11 @@ public abstract class GetTrackedResourceResponse
     public DateTimeOffset? LastObservationAt { get; init; }
 
     /// <summary>
+    /// Дата и время следующего планового наблюдения.
+    /// </summary>
+    public DateTimeOffset? NextRunAt { get; init; }
+
+    /// <summary>
     /// Сохранять ли снапшоты в S3.
     /// </summary>
     public bool? SaveToStorage { get; init; }

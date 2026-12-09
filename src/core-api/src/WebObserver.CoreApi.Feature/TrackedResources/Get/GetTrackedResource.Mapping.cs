@@ -24,6 +24,7 @@ public static class TrackedResourceMapper
                 EndedAt = file.EndedAt,
                 LastChangeAt = file.LastChangeAt,
                 LastObservationAt = file.LastObservationAt,
+                NextRunAt = file.NextRunAt,
                 SaveToStorage = file.SaveToStorage,
                 FileUrl = file.FileUrl,
             },

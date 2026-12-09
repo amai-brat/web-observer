@@ -26,7 +26,9 @@ public static class SnapshotMapper
                 Etag = fileSnapshot.Etag,
                 Sha256Sum = fileSnapshot.Sha256Sum,
                 Length = fileSnapshot.Length,
-                PresignedUrl = "stub" // await storage.GetPresignedUrlAsync(fileSnapshot.ObjectKey, UrlExpiry, default)
+                PresignedUrl = fileSnapshot.ObjectKey is null
+                    ? string.Empty
+                    : "stub" // await storage.GetPresignedUrlAsync(fileSnapshot.ObjectKey, UrlExpiry, default)
             },
             _ => throw new NotSupportedException($"Тип снапшота '{snapshot.GetType().Name}' не поддерживается.")
         };

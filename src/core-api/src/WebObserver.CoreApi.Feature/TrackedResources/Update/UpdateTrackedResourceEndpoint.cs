@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Core.Abstractions.Repositories;
 using WebObserver.CoreApi.Feature.Abstractions;
+using WebObserver.CoreApi.Feature.Scheduling;
 
 namespace WebObserver.CoreApi.Feature.TrackedResources.Update;
 
@@ -58,6 +59,10 @@ public class UpdateTrackedResourceEndpoint : EndpointBase
         }
 
         resource.CronExpression = request.CronExpression;
+        resource.NextRunAt = CronSchedule.GetNextOccurrenceOrDefault(
+            request.CronExpression,
+            DateTimeOffset.UtcNow,
+            resource.NextRunAt);
         await trackedResources.SaveChangesAsync(cancellationToken);
 
         return TypedResults.NoContent();
