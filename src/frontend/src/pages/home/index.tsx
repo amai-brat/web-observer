@@ -1,7 +1,7 @@
 
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -33,6 +33,7 @@ function formatDate(value: string | null, fallback: string) {
 
 export default function HomePage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
 
   const [isFormOpen, setIsFormOpen] = useState(false)
@@ -493,7 +494,17 @@ export default function HomePage() {
                 return (
                   <article
                     key={resource.id}
-                    className="min-w-0 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => navigate(`/tracked-resource/${resource.id}`)}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        navigate(`/tracked-resource/${resource.id}`)
+                      }
+                    }}
+                    className="min-w-0 cursor-pointer rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 dark:border-gray-800 dark:bg-gray-900 dark:hover:bg-gray-800/60"
                   >
                     <div className="mb-3">
                       <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -511,13 +522,17 @@ export default function HomePage() {
                       <div className="flex min-w-0 items-start gap-2">
                         <Link
                           to={`/tracked-resource/${resource.id}`}
+                          onClick={(event) => event.stopPropagation()}
                           className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400"
                         >
                           {resource.fileUrl}
                         </Link>
                         <button
                           type="button"
-                          onClick={() => handleCopyLink(resource.fileUrl)}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            handleCopyLink(resource.fileUrl)
+                          }}
                           className="shrink-0 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
                         >
                           {i18n.language === 'ru' ? 'Копировать' : 'Copy'}
@@ -566,7 +581,10 @@ export default function HomePage() {
                     <div className="border-t border-gray-200 pt-3 dark:border-gray-800">
                       <button
                         type="button"
-                        onClick={() => handleDeleteResource(resource.id)}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          handleDeleteResource(resource.id)
+                        }}
                         disabled={deleteMutation.isPending}
                         className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50"
                       >
@@ -626,7 +644,17 @@ export default function HomePage() {
                     return (
                       <tr
                         key={resource.id}
-                        className="border-t border-gray-200 dark:border-gray-800"
+                        role="link"
+                        tabIndex={0}
+                        onClick={() => navigate(`/tracked-resource/${resource.id}`)}
+                        onKeyDown={(event) => {
+                          if (event.target !== event.currentTarget) return
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            navigate(`/tracked-resource/${resource.id}`)
+                          }
+                        }}
+                        className="cursor-pointer border-t border-gray-200 transition-colors hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 dark:border-gray-800 dark:hover:bg-gray-800/60"
                       >
                         <td className="px-5 py-4 text-gray-900 dark:text-white">
                           {template?.name ?? resource.templateId}
@@ -636,13 +664,17 @@ export default function HomePage() {
                           <div className="flex min-w-0 items-start gap-2">
                             <Link
                               to={`/tracked-resource/${resource.id}`}
+                              onClick={(event) => event.stopPropagation()}
                               className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400"
                             >
                               {resource.fileUrl}
                             </Link>
                             <button
                               type="button"
-                              onClick={() => handleCopyLink(resource.fileUrl)}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                handleCopyLink(resource.fileUrl)
+                              }}
                               className="shrink-0 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
                             >
                               {i18n.language === 'ru' ? 'Копировать' : 'Copy'}
@@ -676,7 +708,10 @@ export default function HomePage() {
                         <td className="px-5 py-4">
                           <button
                             type="button"
-                            onClick={() => handleDeleteResource(resource.id)}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              handleDeleteResource(resource.id)
+                            }}
                             disabled={deleteMutation.isPending}
                             className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50"
                           >
