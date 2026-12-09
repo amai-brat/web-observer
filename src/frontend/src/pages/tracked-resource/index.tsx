@@ -1,5 +1,4 @@
-﻿
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { useTranslation } from 'react-i18next'
@@ -108,9 +107,7 @@ export default function TrackedResourcePage() {
 
     onError: () => {
       toast.error(
-        i18n.language === 'ru'
-          ? 'Не удалось изменить расписание'
-          : 'Could not update the schedule',
+        t('resource.updateScheduleError'),
       )
     },
   })
@@ -119,9 +116,7 @@ export default function TrackedResourcePage() {
     return (
       <main className="mx-auto min-h-screen max-w-7xl px-6 py-10">
         <p className="text-gray-500 dark:text-gray-400">
-          {i18n.language === 'ru'
-            ? 'Загрузка ресурса...'
-            : 'Loading resource...'}
+          {t('resource.loadingResource')}
         </p>
       </main>
     )
@@ -148,7 +143,7 @@ export default function TrackedResourcePage() {
     (item) => item.id === resource.templateId,
   )
 
-  const dateLocale = i18n.language === 'ru' ? 'ru-RU' : 'en-US'
+  const dateLocale = i18n.resolvedLanguage ?? i18n.language
 
   const totalPages = Math.ceil(
     (observationsQuery.data?.totalCount ?? 0) / 10,
@@ -222,7 +217,7 @@ export default function TrackedResourcePage() {
 
           <div>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              {i18n.language === 'ru' ? 'Создан' : 'Created'}
+              {t('resource.created')}
             </p>
             <p className="mt-1 font-medium text-gray-900 dark:text-white">
               {new Date(resource.startedAt).toLocaleString(dateLocale)}
@@ -232,7 +227,7 @@ export default function TrackedResourcePage() {
           {resource.endedAt && (
             <div>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                {i18n.language === 'ru' ? 'Завершён' : 'Ended'}
+                {t('resource.ended')}
               </p>
               <p className="mt-1 font-medium text-gray-900 dark:text-white">
                 {new Date(resource.endedAt).toLocaleString(dateLocale)}
@@ -268,9 +263,7 @@ export default function TrackedResourcePage() {
             className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
           >
             <option value="" disabled>
-              {i18n.language === 'ru'
-                ? 'Неизвестное расписание — выберите новое'
-                : 'Unknown schedule — select a new one'}
+              {t('resource.unknownSchedule')}
             </option>
 
             {schedules.map((item) => (
@@ -286,9 +279,7 @@ export default function TrackedResourcePage() {
 
           {!selectedSchedule && (
             <p className="mt-2 text-sm text-amber-600 dark:text-amber-400">
-              {i18n.language === 'ru'
-                ? 'Текущее расписание не поддерживается редактором. Выберите новое, только если хотите его изменить.'
-                : 'The current schedule is not supported by this editor. Select a new one only if you want to change it.'}
+              {t('resource.unsupportedSchedule')}
             </p>
           )}
 
@@ -303,9 +294,7 @@ export default function TrackedResourcePage() {
             className="mt-5 rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {updateMutation.isPending
-              ? i18n.language === 'ru'
-                ? 'Сохранение...'
-                : 'Saving...'
+              ? t('resource.saving')
               : t('resource.saveSchedule')}
           </button>
         </div>
@@ -318,17 +307,13 @@ export default function TrackedResourcePage() {
 
         {observationsQuery.isLoading && (
           <p className="py-6 text-center text-gray-500 dark:text-gray-400">
-            {i18n.language === 'ru'
-              ? 'Загрузка истории...'
-              : 'Loading history...'}
+            {t('resource.loadingHistory')}
           </p>
         )}
 
         {observationsQuery.isError && (
           <p className="py-6 text-center text-red-500">
-            {i18n.language === 'ru'
-              ? 'Не удалось загрузить историю'
-              : 'Could not load history'}
+            {t('resource.loadingHistoryError')}
           </p>
         )}
 
@@ -362,15 +347,9 @@ export default function TrackedResourcePage() {
                     <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
                       {item.diffSummary
                         ? item.diffSummary.contentChanged
-                          ? i18n.language === 'ru'
-                            ? 'Обнаружены изменения'
-                            : 'Changes detected'
-                          : i18n.language === 'ru'
-                            ? 'Изменений нет'
-                            : 'No changes'
-                        : i18n.language === 'ru'
-                          ? 'Первое наблюдение'
-                          : 'First observation'}
+                          ? t('resource.changesFound')
+                          : t('resource.noChanges')
+                        : t('resource.noChangesOrFirstObservation')}
                     </p>
 
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -385,9 +364,7 @@ export default function TrackedResourcePage() {
                           }
                           className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
                         >
-                          {i18n.language === 'ru'
-                            ? 'Показать diff'
-                            : 'View diff'}
+                          {t('resource.viewDiff')}
                         </button>
                       )}
 
@@ -401,9 +378,7 @@ export default function TrackedResourcePage() {
                         }
                         className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
                       >
-                        {i18n.language === 'ru'
-                          ? 'Показать снимок'
-                          : 'View snapshot'}
+                        {t('resource.viewSnapshot')}
                       </button>
                     </div>
                   </article>
@@ -419,7 +394,7 @@ export default function TrackedResourcePage() {
                   disabled={observationsPage <= 1}
                   className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 disabled:opacity-40 dark:border-gray-700 dark:text-gray-200"
                 >
-                  {i18n.language === 'ru' ? 'Назад' : 'Previous'}
+                  {t('resource.previous')}
                 </button>
 
                 <span className="text-sm text-gray-500 dark:text-gray-400">
@@ -432,7 +407,7 @@ export default function TrackedResourcePage() {
                   disabled={observationsPage >= totalPages}
                   className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 disabled:opacity-40 dark:border-gray-700 dark:text-gray-200"
                 >
-                  {i18n.language === 'ru' ? 'Вперёд' : 'Next'}
+                  {t('resource.next')}
                 </button>
               </div>
             )}
@@ -459,19 +434,15 @@ export default function TrackedResourcePage() {
                 className="text-xl font-semibold text-gray-900 dark:text-white"
               >
                 {activeObservation.type === 'diff'
-                  ? i18n.language === 'ru'
-                    ? 'Изменения'
-                    : 'Changes'
-                  : i18n.language === 'ru'
-                    ? 'Снимок ресурса'
-                    : 'Resource snapshot'}
+                  ? t('resource.changesTitle')
+                  : t('resource.snapshotTitle')}
               </h2>
 
               <button
                 type="button"
                 onClick={() => setActiveObservation(null)}
                 className="rounded-md px-3 py-1 text-2xl text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-                aria-label={i18n.language === 'ru' ? 'Закрыть' : 'Close'}
+                aria-label={t('resource.close')}
               >
                 ×
               </button>
@@ -481,34 +452,24 @@ export default function TrackedResourcePage() {
               <>
                 {diffQuery.isLoading && (
                   <p className="text-gray-500">
-                    {i18n.language === 'ru'
-                      ? 'Загрузка изменений...'
-                      : 'Loading changes...'}
+                    {t('resource.loadingChanges')}
                   </p>
                 )}
 
                 {diffQuery.isError && (
                   <p className="text-red-500">
-                    {i18n.language === 'ru'
-                      ? 'Не удалось загрузить изменения'
-                      : 'Could not load changes'}
+                    {t('resource.loadingChangesError')}
                   </p>
                 )}
 
                 {diffQuery.data && (
                   <div className="space-y-4 text-sm text-gray-700 dark:text-gray-300">
                     <p>
-                      {i18n.language === 'ru'
-                        ? 'Содержимое изменилось:'
-                        : 'Content changed:'}{' '}
+                      {t('resource.contentChanged')}{' '}
                       <strong>
                         {diffQuery.data.payload.contentChanged
-                          ? i18n.language === 'ru'
-                            ? 'Да'
-                            : 'Yes'
-                          : i18n.language === 'ru'
-                            ? 'Нет'
-                            : 'No'}
+                          ? t('resource.yes')
+                          : t('resource.no')}
                       </strong>
                     </p>
 
@@ -516,11 +477,11 @@ export default function TrackedResourcePage() {
                       <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
                         <p className="mb-2 font-semibold">ETag</p>
                         <p className="break-all">
-                          {i18n.language === 'ru' ? 'До' : 'Before'}:{' '}
+                          {t('resource.before')}:{' '}
                           {diffQuery.data.payload.etagChangedFrom ?? '—'}
                         </p>
                         <p className="break-all">
-                          {i18n.language === 'ru' ? 'После' : 'After'}:{' '}
+                          {t('resource.after')}:{' '}
                           {diffQuery.data.payload.etagChangedTo ?? '—'}
                         </p>
                       </div>
@@ -528,11 +489,11 @@ export default function TrackedResourcePage() {
                       <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
                         <p className="mb-2 font-semibold">SHA-256</p>
                         <p className="break-all">
-                          {i18n.language === 'ru' ? 'До' : 'Before'}:{' '}
+                          {t('resource.before')}:{' '}
                           {diffQuery.data.payload.sha256ChangedFrom ?? '—'}
                         </p>
                         <p className="break-all">
-                          {i18n.language === 'ru' ? 'После' : 'After'}:{' '}
+                          {t('resource.after')}:{' '}
                           {diffQuery.data.payload.sha256ChangedTo ?? '—'}
                         </p>
                       </div>
@@ -550,17 +511,13 @@ export default function TrackedResourcePage() {
               <>
                 {snapshotQuery.isLoading && (
                   <p className="text-gray-500">
-                    {i18n.language === 'ru'
-                      ? 'Загрузка снимка...'
-                      : 'Loading snapshot...'}
+                    {t('resource.loadingSnapshot')}
                   </p>
                 )}
 
                 {snapshotQuery.isError && (
                   <p className="text-red-500">
-                    {i18n.language === 'ru'
-                      ? 'Не удалось загрузить снимок'
-                      : 'Could not load snapshot'}
+                    {t('resource.loadingSnapshotError')}
                   </p>
                 )}
 
@@ -571,7 +528,7 @@ export default function TrackedResourcePage() {
                     </p>
 
                     <p>
-                      {i18n.language === 'ru' ? 'Размер' : 'Size'}:{' '}
+                      {t('resource.size')}:{' '}
                       {snapshotQuery.data.data.length.toLocaleString(dateLocale)} bytes
                     </p>
 
@@ -580,9 +537,7 @@ export default function TrackedResourcePage() {
                     </p>
 
                     <p>
-                      {i18n.language === 'ru'
-                        ? 'Время наблюдения'
-                        : 'Observed at'}:{' '}
+                      {t('resource.observedAt')}:{' '}
                       {new Date(
                         snapshotQuery.data.data.occuredAt,
                       ).toLocaleString(dateLocale)}
@@ -594,9 +549,7 @@ export default function TrackedResourcePage() {
                       rel="noreferrer"
                       className="inline-block text-blue-600 hover:underline dark:text-blue-400"
                     >
-                      {i18n.language === 'ru'
-                        ? 'Открыть сохранённый файл'
-                        : 'Open stored file'}
+                      {t('resource.openStoredFile')}
                     </a>
                   </div>
                 )}
@@ -604,9 +557,7 @@ export default function TrackedResourcePage() {
                 {snapshotQuery.data?.kind === 'file' && (
                   <div className="space-y-3 text-sm text-gray-700 dark:text-gray-300">
                     <p>
-                      {i18n.language === 'ru'
-                        ? 'Снимок возвращён как файл.'
-                        : 'The snapshot was returned as a file.'}
+                      {t('resource.snapshotReturnedAsFile')}
                     </p>
 
                     <button
@@ -627,9 +578,7 @@ export default function TrackedResourcePage() {
                       }}
                       className="rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
                     >
-                      {i18n.language === 'ru'
-                        ? 'Скачать снимок'
-                        : 'Download snapshot'}
+                      {t('resource.downloadSnapshot')}
                     </button>
                   </div>
                 )}
