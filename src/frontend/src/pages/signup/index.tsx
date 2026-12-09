@@ -31,20 +31,12 @@ export default function SignupPage() {
     } catch (error) {
       if (axios.isAxiosError(error)) {
         if (error.response?.status === 409) {
-          toast.error(
-            i18n.language === 'ru'
-              ? 'Пользователь с такой почтой уже зарегистрирован'
-              : 'An account with this email already exists',
-          )
+          toast.error(t('auth.signupEmailExists'))
           return
         }
 
         if (error.response?.status === 400) {
-          toast.error(
-            i18n.language === 'ru'
-              ? 'Проверьте правильность введённых данных'
-              : 'Please check the entered information',
-          )
+          toast.error(t('auth.signupInvalidData'))
           return
         }
       }
@@ -67,11 +59,7 @@ export default function SignupPage() {
 
       navigate('/home', { replace: true })
     } catch {
-      toast.info(
-        i18n.language === 'ru'
-          ? 'Аккаунт создан. Не удалось выполнить автоматический вход — войдите вручную.'
-          : 'Your account was created, but automatic sign-in failed. Please sign in manually.',
-      )
+      toast.info(t('auth.signupAutoSigninFailed'))
 
       navigate('/signin', { replace: true })
     }
