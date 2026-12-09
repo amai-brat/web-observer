@@ -72,6 +72,27 @@ services:
       retries: 3
       start_period: 40s
 
+  # Collector
+  collector:
+    build:
+      context: ../src/collector
+    container_name: collector
+    depends_on:
+      postgres0:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    environment:
+      COLLECTOR_DATABASE_URL: postgres://${POSTGRES_USER:-appuser}:${POSTGRES_PASSWORD:-app_password}@postgres0:5432/${POSTGRES_DB:-appuser}?sslmode=disable
+      S3_ENDPOINT: http://rustfs:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      S3_SECRET_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
+      S3_BUCKET: ${S3_BUCKET:-web-observer}
+      S3_FORCE_PATH_STYLE: "true"
+      COLLECTOR_LOG_LEVEL: ${COLLECTOR_LOG_LEVEL:-info}
+    restart: unless-stopped
+
   # RustFS volume permissions fixer service
   volume-permission-helper:
     image: alpine:3.24
