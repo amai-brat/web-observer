@@ -1,2 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WebObserver.CoreApi.Feature\WebObserver.CoreApi.Feature.csproj" />
+    <ProjectReference Include="..\WebObserver.CoreApi.Infrastructure\WebObserver.CoreApi.Infrastructure.csproj" />
+  </ItemGroup>
 </Project>

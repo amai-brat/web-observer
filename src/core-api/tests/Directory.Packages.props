@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
+    <MicrosoftPackageVersion>11.0.*</MicrosoftPackageVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Microsoft -->
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(MicrosoftPackageVersion)" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.*" />
+    <!-- Tests -->
+    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="xunit" Version="2.9.*" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="2.8.*" />
+  </ItemGroup>
+</Project>

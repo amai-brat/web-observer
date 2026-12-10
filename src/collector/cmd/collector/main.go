@@ -1,0 +1,68 @@
+// Command collector observes tracked resources on a cron schedule.
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"webobserver/collector/internal/config"
+	"webobserver/collector/internal/fetch"
+	"webobserver/collector/internal/observer"
+	"webobserver/collector/internal/observer/file"
+	"webobserver/collector/internal/pipeline"
+	"webobserver/collector/internal/ratelimit"
+	"webobserver/collector/internal/storage"
+	"webobserver/collector/internal/store"
+)
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("collector stopped with error", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
+	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	slog.SetDefault(log)
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	maxConns := int32(cfg.Workers + 4)
+	if maxConns < 4 {
+		maxConns = 4
+	}
+	st, err := store.New(ctx, cfg.DatabaseURL, maxConns)
+	if err != nil {
+		return fmt.Errorf("open store: %w", err)
+	}
+	defer st.Close()
+
+	objectStorage, err := storage.NewS3(ctx, cfg.S3)
+	if err != nil {
+		return fmt.Errorf("create S3 storage: %w", err)
+	}
+
+	httpClient, err := fetch.New(cfg.MaxRedirects, cfg.UserAgent)
+	if err != nil {
+		return fmt.Errorf("create HTTP client: %w", err)
+	}
+
+	registry := observer.NewRegistry(log)
+	registry.Register(file.New(httpClient, objectStorage, cfg.MaxBodyBytes))
+
+	limiter := ratelimit.New(cfg.PerHostRPS, cfg.PerHostBurst, cfg.PerHostConcurrency, cfg.MaxLimiterDelay)
+
+	runner := pipeline.New(cfg, st, registry, limiter, objectStorage, log)
+	return runner.Run(ctx)
+}
