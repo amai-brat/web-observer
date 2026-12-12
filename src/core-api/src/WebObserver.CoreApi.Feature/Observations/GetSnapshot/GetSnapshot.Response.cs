@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using WebObserver.CoreApi.Core.Entities;
 
 namespace WebObserver.CoreApi.Feature.Observations.GetSnapshot;
 
@@ -7,6 +8,7 @@ namespace WebObserver.CoreApi.Feature.Observations.GetSnapshot;
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(FileGetSnapshotResponse), "file")]
+[JsonDerivedType(typeof(PlaylistGetSnapshotResponse), "youtube_playlist")]
 public abstract class GetSnapshotResponse
 {
     /// <summary>
@@ -44,4 +46,15 @@ public class FileGetSnapshotResponse : GetSnapshotResponse
     /// Ссылка на содержимое снимка.
     /// </summary>
     public string PresignedUrl { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Ответ со снимком плейлиста YouTube.
+/// </summary>
+public class PlaylistGetSnapshotResponse : GetSnapshotResponse
+{
+    /// <summary>
+    /// Ролики плейлиста на момент наблюдения.
+    /// </summary>
+    public required IReadOnlyList<VideoState> Videos { get; init; }
 }

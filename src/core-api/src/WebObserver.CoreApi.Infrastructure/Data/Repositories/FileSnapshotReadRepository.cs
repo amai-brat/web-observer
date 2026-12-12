@@ -18,15 +18,26 @@ public class SnapshotReadRepository(ReadDbContext dbContext) : ISnapshotReadRepo
             .Select(r => r.Template != null ? r.Template.Discriminator : null)
             .FirstOrDefaultAsync(cancellationToken);
 
-        IQueryable<ISnapshot> source = resourceType switch
+        switch (resourceType)
         {
-            "file" => dbContext.FileSnapshots.AsNoTracking(),
-            _ => throw new NotSupportedException($"Тип ресурса '{resourceType}' не поддерживается.")
-        };
-        
-        return await source
-            .Where(s => s.ObservationId == observationId && s.Observation!.TrackedResourceId == trackedResourceId)
-            .Include(s => s.Observation)
-            .FirstOrDefaultAsync(cancellationToken);
+            case "file":
+                return await dbContext.FileSnapshots
+                    .AsNoTracking()
+                    .Where(s => s.ObservationId == observationId && s.Observation!.TrackedResourceId == trackedResourceId)
+                    .Include(s => s.Observation)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+            case "youtube_playlist":
+                return await dbContext.PlaylistSnapshots
+                    .AsNoTracking()
+                    .Where(s => s.ObservationId == observationId && s.Observation!.TrackedResourceId == trackedResourceId)
+                    .Include(s => s.Observation)
+                    .Include(s => s.Videos)
+                    .ThenInclude(v => v.VideoState)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+            default:
+                throw new NotSupportedException($"Тип ресурса '{resourceType}' не поддерживается.");
+        }
     }
 }

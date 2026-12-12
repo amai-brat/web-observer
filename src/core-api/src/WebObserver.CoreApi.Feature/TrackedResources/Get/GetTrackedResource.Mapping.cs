@@ -28,6 +28,30 @@ public static class TrackedResourceMapper
                 SaveToStorage = file.SaveToStorage,
                 FileUrl = file.FileUrl,
             },
+            YoutubePlaylistTrackedResource playlist => new YoutubePlaylistGetTrackedResourceResponse
+            {
+                Id = playlist.Id,
+                TemplateId = playlist.TemplateId,
+                CronExpression = playlist.CronExpression,
+                StartedAt = playlist.StartedAt,
+                EndedAt = playlist.EndedAt,
+                LastChangeAt = playlist.LastChangeAt,
+                LastObservationAt = playlist.LastObservationAt,
+                NextRunAt = playlist.NextRunAt,
+                SaveToStorage = playlist.SaveToStorage,
+                PlaylistUrl = playlist.PlaylistUrl,
+                PlaylistName = playlist.PlaylistName,
+                UnavailableVideos = playlist.UnavailableVideos
+                    .OrderBy(v => v.VideoId, StringComparer.Ordinal)
+                    .Select(v => new PlaylistUnavailableVideoResponse
+                    {
+                        VideoId = v.VideoId,
+                        SavedVideoState = v.SavedVideoState,
+                        CurrentVideoState = v.CurrentVideoState
+                            ?? throw new InvalidOperationException("Текущее состояние недоступного ролика не загружено."),
+                    })
+                    .ToList(),
+            },
             _ => throw new NotSupportedException($"Тип ресурса '{resource.GetType().Name}' не поддерживается."),
         };
 }

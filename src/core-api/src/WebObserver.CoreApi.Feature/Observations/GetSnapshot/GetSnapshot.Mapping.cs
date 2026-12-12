@@ -30,6 +30,16 @@ public static class SnapshotMapper
                     ? string.Empty
                     : "stub" // await storage.GetPresignedUrlAsync(fileSnapshot.ObjectKey, UrlExpiry, default)
             },
+            PlaylistSnapshot playlistSnapshot => new PlaylistGetSnapshotResponse
+            {
+                ObservationId = playlistSnapshot.ObservationId,
+                OccuredAt = playlistSnapshot.Observation!.OccuredAt,
+                Videos = playlistSnapshot.Videos
+                    .OrderBy(v => v.Position)
+                    .Select(v => v.VideoState
+                        ?? throw new InvalidOperationException("Состояние ролика снапшота не загружено."))
+                    .ToList(),
+            },
             _ => throw new NotSupportedException($"Тип снапшота '{snapshot.GetType().Name}' не поддерживается.")
         };
 }

@@ -24,5 +24,10 @@ public class CreateTrackedResourceRequestValidator : AbstractValidator<CreateTra
             .NotEmpty()
             .MaximumLength(2048)
             .When(x => x is CreateFileTrackedResourceRequest);
+
+        RuleFor(x => ((CreateYoutubePlaylistTrackedResourceRequest)x).PlaylistUrl)
+            .NotEmpty()
+            .MaximumLength(2048)
+            .When(x => x is CreateYoutubePlaylistTrackedResourceRequest);
     }
 }

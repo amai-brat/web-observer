@@ -28,6 +28,15 @@ public static class TrackedResourceMapper
                 SaveToStorage = file.SaveToStorage,
                 FileUrl = file.FileUrl,
             },
+            CreateYoutubePlaylistTrackedResourceRequest playlist => new YoutubePlaylistTrackedResource
+            {
+                UserId = currentUser.Id,
+                TemplateId = template.Id,
+                CronExpression = playlist.CronExpression,
+                NextRunAt = CronSchedule.GetNextOccurrence(playlist.CronExpression, DateTimeOffset.UtcNow),
+                SaveToStorage = null,
+                PlaylistUrl = playlist.PlaylistUrl,
+            },
             _ => throw new NotSupportedException($"Тип запроса '{request.GetType().Name}' не поддерживается."),
         };
 }

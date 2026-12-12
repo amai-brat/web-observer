@@ -38,6 +38,26 @@ public abstract class DbContextBase(DbContextOptions options) : DbContext(option
     /// </summary>
     public DbSet<FileSnapshot> FileSnapshots => Set<FileSnapshot>();
 
+    /// <summary>
+    /// Состояния роликов YouTube.
+    /// </summary>
+    public DbSet<VideoState> VideoStates => Set<VideoState>();
+
+    /// <summary>
+    /// Снимки плейлистов YouTube.
+    /// </summary>
+    public DbSet<PlaylistSnapshot> PlaylistSnapshots => Set<PlaylistSnapshot>();
+
+    /// <summary>
+    /// Ролики в снимках плейлистов.
+    /// </summary>
+    public DbSet<PlaylistSnapshotVideo> PlaylistSnapshotVideos => Set<PlaylistSnapshotVideo>();
+
+    /// <summary>
+    /// Недоступные ролики отслеживаемых плейлистов.
+    /// </summary>
+    public DbSet<PlaylistUnavailableVideo> PlaylistUnavailableVideos => Set<PlaylistUnavailableVideo>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
