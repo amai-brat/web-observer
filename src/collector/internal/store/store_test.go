@@ -11,8 +11,15 @@ import (
 	"webobserver/collector/internal/domain"
 )
 
-// databaseURL points at the local development Postgres (see deploy/compose.yaml).
-const databaseURL = "postgres://appuser:app_password@localhost:5440/appuser?sslmode=disable"
+// defaultDatabaseURL points at the local development Postgres (see deploy/compose.yaml).
+const defaultDatabaseURL = "postgres://appuser:app_password@localhost:5440/appuser?sslmode=disable"
+
+func databaseURL() string {
+	if value := os.Getenv("COLLECTOR_TEST_DATABASE_URL"); value != "" {
+		return value
+	}
+	return defaultDatabaseURL
+}
 
 // testUserID and testTemplateID match the seeded dev data.
 const (
@@ -26,7 +33,7 @@ func newTestStore(t *testing.T) *Store {
 		t.Skip("set COLLECTOR_INTEGRATION=1 to run store integration tests")
 	}
 	ctx := context.Background()
-	st, err := New(ctx, databaseURL, 8)
+	st, err := New(ctx, databaseURL(), 8)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -165,7 +172,7 @@ VALUES ($1::uuid, $2::uuid, now() - interval '1 hour', '{"$type":"file","sha256S
 			Sha256Sum: "abc",
 			Length:    3,
 		},
-		FileSnapshot: domain.FileSnapshotRecord{
+		FileSnapshot: &domain.FileSnapshotRecord{
 			Etag:      strPtr(`"abc"`),
 			Sha256Sum: "abc",
 			Length:    3,
@@ -234,7 +241,7 @@ func TestCompleteRejectsLostLease(t *testing.T) {
 			Sha256Sum: "x",
 			Length:    1,
 		},
-		FileSnapshot: domain.FileSnapshotRecord{Sha256Sum: "x", Length: 1},
+		FileSnapshot: &domain.FileSnapshotRecord{Sha256Sum: "x", Length: 1},
 		Changed:      false,
 	}
 	err := st.Complete(ctx, domain.Resource{ID: id}, "wrong-instance", obs, time.Now().UTC().Add(time.Hour))
@@ -315,7 +322,7 @@ func TestPreviousObservation(t *testing.T) {
 		t.Fatalf("Claim: %v", err)
 	}
 
-	prev, err := st.PreviousObservation(ctx, id)
+	prev, err := st.PreviousObservation(ctx, domain.Resource{ID: id, Discriminator: "file"})
 	if err != nil {
 		t.Fatalf("PreviousObservation: %v", err)
 	}
