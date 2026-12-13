@@ -1,4 +1,5 @@
-﻿using WebObserver.CoreApi.Core.Abstractions;
+﻿using Microsoft.EntityFrameworkCore;
+using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Feature;
 using WebObserver.CoreApi.Feature.Abstractions;
 using WebObserver.CoreApi.Infrastructure.Auth;
@@ -23,6 +24,9 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "WebObserver.CoreApi v1"));
 }
+
+using var scope = app.Services.CreateScope();
+await scope.ServiceProvider.GetRequiredService<WriteDbContext>().Database.MigrateAsync();
 
 app.UseAuthentication();
 app.UseAuthorization();
