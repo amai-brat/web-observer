@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/.idea/
+**/.vs/
+**/*.user
+**/*.suo
+.git/
+.gitignore
+test/
+tests/
+Dockerfile
+.dockerignore
+README.md

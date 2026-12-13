@@ -86,8 +86,9 @@ services:
         condition: service_completed_successfully
     security_opt:
       - "no-new-privileges:true"
+    expose:
+      - "9000" # S3 API port (доступен снаружи только через Caddy)
     ports:
-      - "${RUSTFS_S3_PORT:-9000}:9000" # S3 API port
       - "${RUSTFS_CONSOLE_PORT:-9001}:9001" # Console port
     environment:
       - RUSTFS_VOLUMES=/data
@@ -131,6 +132,61 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+
+  # gateway
+  caddy:
+    build:
+      context: ..
+      dockerfile: deploy/Caddy.Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+    container_name: caddy
+    depends_on:
+      core-api:
+        condition: service_started
+      rustfs:
+        condition: service_healthy
+    environment:
+      APP_HOST: ${APP_HOST:-localhost}
+      S3_BUCKET: ${S3_BUCKET:-web-observer}
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+  # core-api
+  core-api:
+    build:
+      context: ../src/core-api
+      dockerfile: Dockerfile
+    container_name: core-api
+    depends_on:
+      postgres0:
+        condition: service_healthy
+      postgres1:
+        condition: service_healthy
+      postgres2:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__WriteDb: "Host=postgres0;Port=5432;Database=${POSTGRES_DB:-appuser};Username=${POSTGRES_USER:-appuser};Password=${POSTGRES_PASSWORD:-app_password}"
+      ConnectionStrings__ReadDb: "Host=postgres1:5432,postgres2:5432,postgres0:5432;Database=${POSTGRES_DB:-appuser};Username=${POSTGRES_USER:-appuser};Password=${POSTGRES_PASSWORD:-app_password};Target Session Attributes=prefer-standby;Load Balance Hosts=true"
+      JwtOptions__SecretKey: ${JWT_SECRET_KEY:-development-secret-key-with-length-at-least-32-characters}
+      S3Options__ServiceUrl: http://rustfs:9000
+      S3Options__PublicServiceUrl: https://${APP_HOST:-localhost}
+      S3Options__AccessKey: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      S3Options__SecretKey: ${RUSTFS_SECRET_KEY:-rustfsadmin}
+      S3Options__Bucket: ${S3_BUCKET:-web-observer}
+      S3Options__ForcePathStyle: "true"
+    expose:
+      - "8080"
+    restart: unless-stopped
 
   # collector
   collector:
@@ -178,3 +234,5 @@ volumes:
   pgdata2:
   rustfs_data:
   logs:
+  caddy_data:
+  caddy_config:

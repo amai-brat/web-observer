@@ -3,7 +3,7 @@ import axios from 'axios'
 import { useAuthStore } from '../../features/auth/model/store'
 
 export const api = axios.create({
-  baseURL: 'http://localhost:5170',
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5170',
   headers: {
     'Content-Type': 'application/json',
   },
