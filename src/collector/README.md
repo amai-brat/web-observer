@@ -97,7 +97,20 @@ aws --region us-east-1 --endpoint-url http://localhost:9000 s3 mb s3://web-obser
 | `COLLECTOR_PER_HOST_BURST` | `2` | Бурст на хост |
 | `COLLECTOR_PER_HOST_CONCURRENCY` | `2` | Параллельных запросов на хост |
 | `COLLECTOR_MAX_LIMITER_DELAY` | `2s` | Максимальное ожидание лимитера до requeue |
+| `COLLECTOR_YOUTUBE_API_KEY` | — | API-ключ YouTube Data API v3 (также читается `YOUTUBE_API_KEY`) |
 | `S3_ENDPOINT`, `S3_ACCESS_KEY`, ... | — | Параметры S3/RustFS |
+
+## Плейлисты YouTube
+
+Шаблон `youtube_playlist` использует официальный клиент YouTube Data API v3
+(`google.golang.org/api/youtube/v3`) и требует `COLLECTOR_YOUTUBE_API_KEY`.
+Наблюдатель получает все страницы плейлиста (`PlaylistItems.list`) и сохраняет
+текущее состояние каждого ролика. Состояния роликов (`video_states`) не
+привязаны к пользователю: если ролик стал недоступным, его сохранённый вариант
+доступен всем плейлистам, в которых встречается тот же `videoId`.
+
+Недоступными считаются статусы `private` и `privacyStatusUnspecified`.
+Шаблон не поддерживает сохранение содержимого в S3.
 
 ## Тесты
 

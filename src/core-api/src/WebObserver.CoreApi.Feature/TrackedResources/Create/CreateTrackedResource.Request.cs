@@ -7,6 +7,7 @@ namespace WebObserver.CoreApi.Feature.TrackedResources.Create;
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(CreateFileTrackedResourceRequest), "file")]
+[JsonDerivedType(typeof(CreateYoutubePlaylistTrackedResourceRequest), "youtube_playlist")]
 public abstract class CreateTrackedResourceRequest
 {
     /// <summary>
@@ -34,4 +35,15 @@ public class CreateFileTrackedResourceRequest : CreateTrackedResourceRequest
     /// URL отслеживаемого файла.
     /// </summary>
     public required string FileUrl { get; init; }
+}
+
+/// <summary>
+/// Запрос создания отслеживания плейлиста YouTube.
+/// </summary>
+public class CreateYoutubePlaylistTrackedResourceRequest : CreateTrackedResourceRequest
+{
+    /// <summary>
+    /// URL отслеживаемого плейлиста YouTube.
+    /// </summary>
+    public required string PlaylistUrl { get; init; }
 }

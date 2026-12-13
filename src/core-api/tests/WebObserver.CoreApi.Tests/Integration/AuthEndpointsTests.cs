@@ -138,10 +138,18 @@ public class AuthEndpointsTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var content = await response.Content.ReadFromJsonAsync<GetTemplatesResponse>();
         Assert.NotNull(content);
-        var template = Assert.Single(content!.Templates);
+        Assert.Equal(2, content!.Templates.Count);
+
+        var template = content.Templates[0];
         Assert.Equal(1, template.Id);
         Assert.Equal("Файл в интернете", template.Name);
         Assert.Equal("file", template.Discriminator);
         Assert.True(template.SupportsStorage);
+
+        var playlistTemplate = content.Templates[1];
+        Assert.Equal(2, playlistTemplate.Id);
+        Assert.Equal("Плейлист YouTube", playlistTemplate.Name);
+        Assert.Equal("youtube_playlist", playlistTemplate.Discriminator);
+        Assert.False(playlistTemplate.SupportsStorage);
     }
 }

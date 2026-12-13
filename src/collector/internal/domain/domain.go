@@ -10,6 +10,7 @@ type Resource struct {
 	TemplateID          int32
 	Discriminator       string
 	FileURL             string
+	PlaylistURL         string
 	CronExpression      string
 	SaveToStorage       *bool
 	SupportsStorage     bool
@@ -30,6 +31,7 @@ type PreviousObservation struct {
 	ObservationID string
 	OccurredAt    time.Time
 	File          *FileSnapshotRecord
+	Playlist      *PlaylistSnapshotRecord
 }
 
 // FileSnapshotRecord is the persisted metadata of one file snapshot.
@@ -38,6 +40,41 @@ type FileSnapshotRecord struct {
 	Sha256Sum string
 	Length    int64
 	ObjectKey *string
+}
+
+// PlaylistSnapshotRecord is the persisted state of one playlist snapshot.
+type PlaylistSnapshotRecord struct {
+	ObservationID string
+	OccurredAt    time.Time
+	Videos        []VideoStateRecord
+}
+
+// VideoStateRecord is one saved state of a YouTube video.
+type VideoStateRecord struct {
+	ID                     string     `json:"id"`
+	SavedAt                time.Time  `json:"savedAt"`
+	VideoID                string     `json:"videoId"`
+	Title                  string     `json:"title"`
+	Description            string     `json:"description"`
+	ThumbnailURL           string     `json:"thumbnailUrl"`
+	PublishedAt            *time.Time `json:"publishedAt"`
+	VideoOwnerChannelTitle *string    `json:"videoOwnerChannelTitle"`
+	Status                 string     `json:"status"`
+}
+
+// PlaylistObservation is the playlist-specific part of an observation to save.
+type PlaylistObservation struct {
+	Name        string
+	Videos      []VideoStateRecord
+	Unavailable []UnavailableVideoRecord
+}
+
+// UnavailableVideoRecord is an unavailable video of a tracked playlist together
+// with its saved (before unavailability) and current state.
+type UnavailableVideoRecord struct {
+	VideoID string
+	Saved   *VideoStateRecord
+	Current VideoStateRecord
 }
 
 // DiffRecord links two observations and stores the full diff payload.
@@ -53,7 +90,8 @@ type ObservationToSave struct {
 	OccurredAt      time.Time
 	SnapshotSummary any
 	DiffSummary     any
-	FileSnapshot    FileSnapshotRecord
+	FileSnapshot    *FileSnapshotRecord
+	Playlist        *PlaylistObservation
 	Diff            *DiffRecord
 	Changed         bool
 	StoredNewObject bool
@@ -80,4 +118,41 @@ type FileDiffPayload struct {
 	EtagChangedTo     *string `json:"etagChangedTo"`
 	Sha256ChangedFrom *string `json:"sha256ChangedFrom"`
 	Sha256ChangedTo   *string `json:"sha256ChangedTo"`
+}
+
+// PlaylistSnapshotSummary is the jsonb snapshot summary understood by core-api.
+type PlaylistSnapshotSummary struct {
+	Type                  string `json:"$type"`
+	VideoCount            int    `json:"videoCount"`
+	UnavailableVideoCount int    `json:"unavailableVideoCount"`
+}
+
+// PlaylistDiffSummary is the jsonb diff summary understood by core-api.
+type PlaylistDiffSummary struct {
+	Type        string `json:"$type"`
+	Added       int    `json:"added"`
+	Removed     int    `json:"removed"`
+	Changed     int    `json:"changed"`
+	Unavailable int    `json:"unavailable"`
+}
+
+// PlaylistChangedVideo describes a changed video and its previous state.
+type PlaylistChangedVideo struct {
+	Previous VideoStateRecord `json:"previous"`
+	Current  VideoStateRecord `json:"current"`
+}
+
+// PlaylistUnavailableChange describes a video that became unavailable.
+type PlaylistUnavailableChange struct {
+	Saved   *VideoStateRecord `json:"saved"`
+	Current VideoStateRecord  `json:"current"`
+}
+
+// PlaylistDiffPayload is the jsonb diff payload understood by core-api.
+type PlaylistDiffPayload struct {
+	Type        string                      `json:"$type"`
+	Added       []VideoStateRecord          `json:"added"`
+	Removed     []VideoStateRecord          `json:"removed"`
+	Changed     []PlaylistChangedVideo      `json:"changed"`
+	Unavailable []PlaylistUnavailableChange `json:"unavailable"`
 }

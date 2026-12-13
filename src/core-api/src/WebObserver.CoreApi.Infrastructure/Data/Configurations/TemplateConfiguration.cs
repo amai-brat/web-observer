@@ -33,13 +33,22 @@ internal class TemplateConfiguration : IEntityTypeConfiguration<Template>
             .HasColumnName("discriminator")
             .HasMaxLength(64);
 
-        builder.HasData(new Template
-        {
-            Id = 1,
-            Name = "Файл в интернете",
-            Description = "Отслеживание файла по URL: фиксирует изменения содержимого, размера и etag.",
-            SupportsStorage = true,
-            Discriminator = "file",
-        });
+        builder.HasData(
+            new Template
+            {
+                Id = 1,
+                Name = "Файл в интернете",
+                Description = "Отслеживание файла по URL: фиксирует изменения содержимого, размера и etag.",
+                SupportsStorage = true,
+                Discriminator = "file",
+            },
+            new Template
+            {
+                Id = 2,
+                Name = "Плейлист YouTube",
+                Description = "Отслеживание плейлиста YouTube: добавленные, удалённые, изменённые и ставшие недоступными ролики.",
+                SupportsStorage = false,
+                Discriminator = "youtube_playlist",
+            });
     }
 }

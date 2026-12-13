@@ -9,10 +9,14 @@ import (
 	"os/signal"
 	"syscall"
 
+	"google.golang.org/api/option"
+	youtubeapi "google.golang.org/api/youtube/v3"
+
 	"webobserver/collector/internal/config"
 	"webobserver/collector/internal/fetch"
 	"webobserver/collector/internal/observer"
 	"webobserver/collector/internal/observer/file"
+	youtubeobserver "webobserver/collector/internal/observer/youtube"
 	"webobserver/collector/internal/pipeline"
 	"webobserver/collector/internal/ratelimit"
 	"webobserver/collector/internal/storage"
@@ -60,6 +64,16 @@ func run() error {
 
 	registry := observer.NewRegistry(log)
 	registry.Register(file.New(httpClient, objectStorage, cfg.MaxBodyBytes))
+
+	if cfg.YouTubeAPIKey == "" {
+		log.Warn("YOUTUBE_API_KEY is not set; youtube_playlist resources will not be observed")
+	} else {
+		youtubeService, err := youtubeapi.NewService(ctx, option.WithAPIKey(cfg.YouTubeAPIKey))
+		if err != nil {
+			return fmt.Errorf("create YouTube client: %w", err)
+		}
+		registry.Register(youtubeobserver.New(youtubeService, st))
+	}
 
 	limiter := ratelimit.New(cfg.PerHostRPS, cfg.PerHostBurst, cfg.PerHostConcurrency, cfg.MaxLimiterDelay)
 

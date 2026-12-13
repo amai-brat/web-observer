@@ -48,6 +48,8 @@ type Config struct {
 	PerHostConcurrency int
 	MaxLimiterDelay    time.Duration
 
+	YouTubeAPIKey string
+
 	S3       S3Config
 	LogLevel slog.Level
 }
@@ -80,6 +82,8 @@ func Load() (Config, error) {
 		PerHostBurst:       envInt("COLLECTOR_PER_HOST_BURST", 2),
 		PerHostConcurrency: envInt("COLLECTOR_PER_HOST_CONCURRENCY", 2),
 		MaxLimiterDelay:    envDuration("COLLECTOR_MAX_LIMITER_DELAY", 2*time.Second),
+
+		YouTubeAPIKey: envString("COLLECTOR_YOUTUBE_API_KEY", envString("YOUTUBE_API_KEY", "")),
 
 		S3: S3Config{
 			Endpoint:       envString("S3_ENDPOINT", "http://localhost:9000"),

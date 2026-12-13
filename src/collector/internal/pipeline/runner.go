@@ -194,7 +194,7 @@ func (r *Runner) process(parent context.Context, resource domain.Resource) {
 		return
 	}
 
-	prev, err := r.store.PreviousObservation(taskCtx, resource.ID)
+	prev, err := r.store.PreviousObservation(taskCtx, resource)
 	if err != nil {
 		r.fail(resource, err, log)
 		return
@@ -255,11 +255,20 @@ func (r *Runner) process(parent context.Context, resource domain.Resource) {
 		return
 	}
 
-	log.Info("observation stored",
+	attrs := []any{
 		"changed", result.Changed,
-		"length", result.FileSnapshot.Length,
 		"next_run_at", next,
-	)
+	}
+	if result.FileSnapshot != nil {
+		attrs = append(attrs, "length", result.FileSnapshot.Length)
+	}
+	if result.Playlist != nil {
+		attrs = append(attrs,
+			"videos", len(result.Playlist.Videos),
+			"unavailable", len(result.Playlist.Unavailable),
+		)
+	}
+	log.Info("observation stored", attrs...)
 }
 
 func (r *Runner) fail(resource domain.Resource, cause error, log *slog.Logger) {
@@ -372,7 +381,8 @@ func (r *Runner) heartbeat(ctx context.Context, resourceID string, cancel contex
 }
 
 func (r *Runner) discardStoredObject(result domain.ObservationToSave) {
-	if !result.StoredNewObject || result.FileSnapshot.ObjectKey == nil || r.storage == nil {
+	if !result.StoredNewObject || result.FileSnapshot == nil ||
+		result.FileSnapshot.ObjectKey == nil || r.storage == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

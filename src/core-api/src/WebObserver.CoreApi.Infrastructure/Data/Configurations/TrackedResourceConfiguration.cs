@@ -62,7 +62,8 @@ internal class TrackedResourceConfiguration : IEntityTypeConfiguration<TrackedRe
             .HasColumnName("is_deleted");
 
         builder.HasDiscriminator<string>("discriminator")
-            .HasValue<FileTrackedResource>("file");
+            .HasValue<FileTrackedResource>("file")
+            .HasValue<YoutubePlaylistTrackedResource>("youtube_playlist");
 
         builder.Property<string>("discriminator")
             .HasColumnName("discriminator")
@@ -97,5 +98,27 @@ internal class FileTrackedResourceConfiguration : IEntityTypeConfiguration<FileT
         builder.Property(x => x.FileUrl)
             .HasColumnName("file_url")
             .HasMaxLength(2048);
+    }
+}
+
+/// <summary>
+/// Конфигурация наследника TPH для отслеживания плейлистов YouTube.
+/// </summary>
+internal class YoutubePlaylistTrackedResourceConfiguration : IEntityTypeConfiguration<YoutubePlaylistTrackedResource>
+{
+    public void Configure(EntityTypeBuilder<YoutubePlaylistTrackedResource> builder)
+    {
+        builder.Property(x => x.PlaylistUrl)
+            .HasColumnName("playlist_url")
+            .HasMaxLength(2048);
+
+        builder.Property(x => x.PlaylistName)
+            .HasColumnName("playlist_name")
+            .HasMaxLength(512);
+
+        builder.HasMany(x => x.UnavailableVideos)
+            .WithOne(x => x.TrackedResource)
+            .HasForeignKey(x => x.TrackedResourceId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

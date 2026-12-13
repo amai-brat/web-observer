@@ -90,6 +90,7 @@ services:
       S3_SECRET_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
       S3_BUCKET: ${S3_BUCKET:-web-observer}
       S3_FORCE_PATH_STYLE: "true"
+      COLLECTOR_YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
       COLLECTOR_LOG_LEVEL: ${COLLECTOR_LOG_LEVEL:-info}
     restart: unless-stopped
 

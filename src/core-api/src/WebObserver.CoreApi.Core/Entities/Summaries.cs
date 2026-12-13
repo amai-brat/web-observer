@@ -7,6 +7,7 @@ namespace WebObserver.CoreApi.Core.Entities;
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(FileSnapshotSummary), "file")]
+[JsonDerivedType(typeof(PlaylistSnapshotSummary), "youtube_playlist")]
 public abstract class SnapshotSummary
 {
 }
@@ -28,10 +29,27 @@ public class FileSnapshotSummary : SnapshotSummary
 }
 
 /// <summary>
+/// Сводка снапшота плейлиста YouTube.
+/// </summary>
+public class PlaylistSnapshotSummary : SnapshotSummary
+{
+    /// <summary>
+    /// Количество роликов в плейлисте.
+    /// </summary>
+    public required int VideoCount { get; set; }
+
+    /// <summary>
+    /// Количество недоступных роликов в плейлисте.
+    /// </summary>
+    public required int UnavailableVideoCount { get; set; }
+}
+
+/// <summary>
 /// Базовый класс краткой сводки diff, сериализуемой в jsonb.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(FileDiffSummary), "file")]
+[JsonDerivedType(typeof(PlaylistDiffSummary), "youtube_playlist")]
 public abstract class DiffSummary
 {
 }
@@ -48,10 +66,37 @@ public class FileDiffSummary : DiffSummary
 }
 
 /// <summary>
+/// Сводка diff плейлиста YouTube.
+/// </summary>
+public class PlaylistDiffSummary : DiffSummary
+{
+    /// <summary>
+    /// Количество добавленных роликов.
+    /// </summary>
+    public required int Added { get; set; }
+
+    /// <summary>
+    /// Количество удалённых роликов.
+    /// </summary>
+    public required int Removed { get; set; }
+
+    /// <summary>
+    /// Количество изменённых роликов.
+    /// </summary>
+    public required int Changed { get; set; }
+
+    /// <summary>
+    /// Количество роликов, ставших недоступными.
+    /// </summary>
+    public required int Unavailable { get; set; }
+}
+
+/// <summary>
 /// Базовый класс полного содержимого diff, сериализуемого в jsonb.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(FileDiffPayload), "file")]
+[JsonDerivedType(typeof(PlaylistDiffPayload), "youtube_playlist")]
 public abstract class DiffPayload
 {
 }
@@ -85,4 +130,63 @@ public class FileDiffPayload : DiffPayload
     /// SHA-256 хэш файла после изменения.
     /// </summary>
     public required string? Sha256ChangedTo { get; set; }
+}
+
+/// <summary>
+/// Полное содержимое diff плейлиста YouTube.
+/// </summary>
+public class PlaylistDiffPayload : DiffPayload
+{
+    /// <summary>
+    /// Добавленные ролики.
+    /// </summary>
+    public IReadOnlyList<VideoState> Added { get; set; } = [];
+
+    /// <summary>
+    /// Удалённые ролики.
+    /// </summary>
+    public IReadOnlyList<VideoState> Removed { get; set; } = [];
+
+    /// <summary>
+    /// Изменённые ролики вместе с сохранённым прошлым вариантом.
+    /// </summary>
+    public IReadOnlyList<PlaylistChangedVideo> Changed { get; set; } = [];
+
+    /// <summary>
+    /// Ролики, ставшие недоступными, вместе с сохранённым прошлым вариантом.
+    /// </summary>
+    public IReadOnlyList<PlaylistUnavailableChange> Unavailable { get; set; } = [];
+}
+
+/// <summary>
+/// Изменённый ролик плейлиста.
+/// </summary>
+public class PlaylistChangedVideo
+{
+    /// <summary>
+    /// Состояние ролика до изменения.
+    /// </summary>
+    public required VideoState Previous { get; set; }
+
+    /// <summary>
+    /// Состояние ролика после изменения.
+    /// </summary>
+    public required VideoState Current { get; set; }
+}
+
+/// <summary>
+/// Ролик плейлиста, ставший недоступным.
+/// </summary>
+public class PlaylistUnavailableChange
+{
+    /// <summary>
+    /// Сохранённый вариант ролика до того, как он стал недоступным.
+    /// Null, если ролик был недоступен уже в начале отслеживания плейлиста.
+    /// </summary>
+    public VideoState? Saved { get; set; }
+
+    /// <summary>
+    /// Текущее (недоступное) состояние ролика.
+    /// </summary>
+    public required VideoState Current { get; set; }
 }
