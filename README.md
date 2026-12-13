@@ -17,9 +17,13 @@
 
 ## Запуск
 
-Инфраструктура (PostgreSQL + RustFS + collector) поднимается через
-[`deploy/compose.yaml`](deploy/compose.yaml):
+Инфраструктура (PostgreSQL: мастер + две read-only реплики, RustFS,
+collector) поднимается через [`deploy/compose.yaml`](deploy/compose.yaml):
 
 ```sh
 docker compose -f deploy/compose.yaml up --build
 ```
+
+Мастер `postgres0` доступен на порту `5440`, реплики `postgres1`/`postgres2` —
+на `5441`/`5442`. `core-api` читает данные с реплик через
+`ConnectionStrings:ReadDb`, запись идёт на мастер (`WriteDb`).
