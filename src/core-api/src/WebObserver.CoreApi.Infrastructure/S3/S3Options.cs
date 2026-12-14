@@ -13,11 +13,18 @@ public class S3Options
     public const string SectionName = "S3Options";
 
     /// <summary>
-    /// URL S3-сервиса.
+    /// URL S3-сервиса, используемый для внутренних запросов к хранилищу.
     /// </summary>
     [Required]
     [Url]
     public required string ServiceUrl { get; init; }
+
+    /// <summary>
+    /// Публичный URL S3-сервиса, который попадает в presigned URL.
+    /// Если не задан, используется <see cref="ServiceUrl"/>.
+    /// </summary>
+    [Url]
+    public string? PublicServiceUrl { get; init; }
 
     /// <summary>
     /// Ключ доступа.

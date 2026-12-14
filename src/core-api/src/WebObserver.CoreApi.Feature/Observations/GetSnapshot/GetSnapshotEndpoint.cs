@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
 using WebObserver.CoreApi.Core.Abstractions;
 using WebObserver.CoreApi.Core.Abstractions.Repositories;
 using WebObserver.CoreApi.Feature.Abstractions;
@@ -39,6 +40,7 @@ public class GetSnapshotEndpoint : EndpointBase
     /// <param name="snapshots">Репозиторий чтения снимков.</param>
     /// <param name="storage">Хранилище S3.</param>
     /// <param name="currentUser">Текущий пользователь.</param>
+    /// <param name="logger">Логгер.</param>
     /// <param name="cancellationToken">Токен отмены.</param>
     /// <returns>Снимок наблюдения в виде JSON или файла.</returns>
     private static async Task<IResult> HandleAsync(
@@ -48,6 +50,7 @@ public class GetSnapshotEndpoint : EndpointBase
         [FromServices] ISnapshotReadRepository snapshots,
         [FromServices] IS3Storage storage,
         [FromServices] ICurrentUser currentUser,
+        [FromServices] ILogger<GetSnapshotEndpoint> logger,
         CancellationToken cancellationToken)
     {
         var resourceExists = await trackedResources.ExistsOwnedAsync(id, currentUser.Id, cancellationToken);
@@ -68,6 +71,7 @@ public class GetSnapshotEndpoint : EndpointBase
                 detail: $"Снимок для наблюдения с идентификатором {observationId} не найден.");
         }
 
-        return TypedResults.Ok(snapshot.ToResponse(storage));
+        var response = await snapshot.ToResponse(storage, logger);
+        return TypedResults.Ok(response);
     }
 }
