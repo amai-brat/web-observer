@@ -12,6 +12,7 @@ import {
   getTemplates,
   getTrackedResource,
   getTrackedResources,
+  type TrackedResourceDetails,
 } from '../../entities/user/tracked-resource/api'
 
 const schedules = [
@@ -29,6 +30,10 @@ function getSchedule(cron: string): Schedule | null {
 function formatDate(value: string | null, fallback: string) {
   if (!value) return fallback
   return new Date(value).toLocaleString()
+}
+
+function getResourceUrl(resource: TrackedResourceDetails) {
+  return resource.$type === 'file' ? resource.fileUrl : resource.playlistUrl
 }
 
 export default function HomePage() {
@@ -74,6 +79,7 @@ export default function HomePage() {
   const selectedSchedule = schedules.find(
     (item) => item.value === schedule,
   )
+  const selectedTemplate = templates.find((item) => String(item.id) === templateId)
 
   const createMutation = useMutation({
     mutationFn: createTrackedResource,
@@ -90,7 +96,7 @@ export default function HomePage() {
       setIsFormOpen(false)
     },
     onError: () => {
-      toast.error('Не удалось создать ресурс')
+      toast.error(t('home.addError'))
     },
   })
 
@@ -104,7 +110,7 @@ export default function HomePage() {
       toast.success(t('home.deleteSuccess'))
     },
     onError: () => {
-      toast.error('Не удалось удалить ресурс')
+      toast.error(t('home.deleteError'))
     },
   })
 
@@ -117,22 +123,20 @@ export default function HomePage() {
 
     if (!selectedTemplate || !selectedSchedule) return
 
-    if (selectedTemplate.discriminator !== 'file') {
-      toast.error('Этот тип шаблона пока не поддерживается')
-      return
-    }
-
-    createMutation.mutate({
-      $type: 'file',
+    const common = {
       templateId: selectedTemplate.id,
       cronExpression: selectedSchedule.cron,
-      saveToStorage: selectedTemplate.supportsStorage
-        ? saveToStorage
-        : null,
-      fileUrl: url,
-    })
-  }
+      saveToStorage: selectedTemplate.supportsStorage ? saveToStorage : null,
+    }
 
+    if (selectedTemplate.discriminator === 'file') {
+      createMutation.mutate({ $type: 'file', ...common, fileUrl: url })
+    } else if (selectedTemplate.discriminator === 'youtube_playlist') {
+      createMutation.mutate({ $type: 'youtube_playlist', ...common, playlistUrl: url })
+    } else {
+      toast.error(t('home.unsupportedTemplate'))
+    }
+  }
   const handleDeleteResource = (id: string) => {
     setResourceToDelete(id)
   }
@@ -144,19 +148,21 @@ export default function HomePage() {
     })
   }
 
-  const handleCopyLink = async (fileUrl: string) => {
+  const handleCopyLink = async (resourceUrl: string) => {
     try {
-      await navigator.clipboard.writeText(fileUrl)
-      toast.success(i18n.language === 'ru' ? 'Ссылка скопирована' : 'Link copied')
+      await navigator.clipboard.writeText(resourceUrl)
+      toast.success(t('home.linkCopied'))
     } catch {
-      toast.error(i18n.language === 'ru' ? 'Не удалось скопировать ссылку' : 'Could not copy link')
+      toast.error(t('home.copyLinkError'))
     }
   }
 
   const filteredResources = resources.filter((resource) => {
     const searchValue = search.trim().toLowerCase()
 
-    const matchesSearch = resource.fileUrl
+    const resourceUrl = getResourceUrl(resource)
+    const resourceName = resource.$type === 'youtube_playlist' ? resource.playlistName : null
+    const matchesSearch = `${resourceName ?? ''} ${resourceUrl}`
       .toLowerCase()
       .includes(searchValue)
 
@@ -276,7 +282,7 @@ export default function HomePage() {
                 className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               >
                 {templates
-                  .filter((item) => item.discriminator === 'file')
+                  .filter((item) => ['file', 'youtube_playlist'].includes(item.discriminator))
                   .map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
@@ -290,7 +296,9 @@ export default function HomePage() {
                 htmlFor="resource-url"
                 className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
               >
-                URL
+                {selectedTemplate?.discriminator === 'youtube_playlist'
+                  ? t('home.playlistUrl')
+                  : 'URL'}
               </label>
 
               <input
@@ -298,14 +306,15 @@ export default function HomePage() {
                 type="url"
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
-                placeholder="https://example.com/file.pdf"
+                placeholder={selectedTemplate?.discriminator === 'youtube_playlist'
+                  ? 'https://www.youtube.com/playlist?list=...'
+                  : 'https://example.com/file.pdf'}
                 required
                 className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               />
             </div>
 
-            {templates.find((item) => String(item.id) === templateId)
-              ?.supportsStorage && (
+            {selectedTemplate?.supportsStorage && (
               <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                 <input
                   type="checkbox"
@@ -520,22 +529,24 @@ export default function HomePage() {
                         {t('home.resource')}
                       </p>
                       <div className="flex min-w-0 items-start gap-2">
-                        <Link
-                          to={`/tracked-resource/${resource.id}`}
-                          onClick={(event) => event.stopPropagation()}
-                          className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400"
-                        >
-                          {resource.fileUrl}
-                        </Link>
+                        {resource.$type === 'youtube_playlist' ? (
+                          <a href={resource.playlistUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400">
+                            {resource.playlistName ?? resource.playlistUrl}
+                          </a>
+                        ) : (
+                          <Link to={`/tracked-resource/${resource.id}`} onClick={(event) => event.stopPropagation()} className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400">
+                            {resource.fileUrl}
+                          </Link>
+                        )}
                         <button
                           type="button"
                           onClick={(event) => {
                             event.stopPropagation()
-                            handleCopyLink(resource.fileUrl)
+                            handleCopyLink(getResourceUrl(resource))
                           }}
                           className="shrink-0 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
                         >
-                          {i18n.language === 'ru' ? 'Копировать' : 'Copy'}
+                          {t('home.copyLink')}
                         </button>
                       </div>
                     </div>
@@ -662,22 +673,24 @@ export default function HomePage() {
 
                         <td className="px-5 py-4">
                           <div className="flex min-w-0 items-start gap-2">
-                            <Link
-                              to={`/tracked-resource/${resource.id}`}
-                              onClick={(event) => event.stopPropagation()}
-                              className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400"
-                            >
-                              {resource.fileUrl}
-                            </Link>
+                              {resource.$type === 'youtube_playlist' ? (
+                                <a href={resource.playlistUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400">
+                                  {resource.playlistName ?? resource.playlistUrl}
+                                </a>
+                              ) : (
+                                <Link to={`/tracked-resource/${resource.id}`} onClick={(event) => event.stopPropagation()} className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400">
+                                  {resource.fileUrl}
+                                </Link>
+                              )}
                             <button
                               type="button"
                               onClick={(event) => {
                                 event.stopPropagation()
-                                handleCopyLink(resource.fileUrl)
+                                handleCopyLink(getResourceUrl(resource))
                               }}
                               className="shrink-0 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
                             >
-                              {i18n.language === 'ru' ? 'Копировать' : 'Copy'}
+                              {t('home.copyLink')}
                             </button>
                           </div>
                         </td>
