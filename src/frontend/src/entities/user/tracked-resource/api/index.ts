@@ -255,6 +255,21 @@ export const getDiff = async (
   const { data } = await api.get<GetDiffResponse>(
     `/api/v1/tracked-resources/${id}/observations/${observationId}/diff`,
   )
+
+  if (data.payload.$type === 'youtube_playlist') {
+    // The backend serializes empty slices as null.
+    return {
+      ...data,
+      payload: {
+        ...data.payload,
+        added: data.payload.added ?? [],
+        removed: data.payload.removed ?? [],
+        changed: data.payload.changed ?? [],
+        unavailable: data.payload.unavailable ?? [],
+      },
+    }
+  }
+
   return data
 }
 

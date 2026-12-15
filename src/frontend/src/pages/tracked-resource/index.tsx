@@ -559,7 +559,14 @@ export default function TrackedResourcePage() {
                             <ul className="space-y-2">
                               {diffQuery.data.payload.added.map((video) => (
                                 <li key={video.id}>
-                                  <p>{video.title || video.videoId}</p>
+                                  <a
+                                    href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-blue-600 hover:underline dark:text-blue-400"
+                                  >
+                                    {video.title || video.videoId}
+                                  </a>
                                   <p className="text-xs text-gray-500">{video.videoOwnerChannelTitle ?? video.status}</p>
                                 </li>
                               ))}
@@ -570,7 +577,14 @@ export default function TrackedResourcePage() {
                             <ul className="space-y-2">
                               {diffQuery.data.payload.removed.map((video) => (
                                 <li key={video.id}>
-                                  <p>{video.title || video.videoId}</p>
+                                  <a
+                                    href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-blue-600 hover:underline dark:text-blue-400"
+                                  >
+                                    {video.title || video.videoId}
+                                  </a>
                                   <p className="text-xs text-gray-500">{video.videoOwnerChannelTitle ?? video.status}</p>
                                 </li>
                               ))}
@@ -635,13 +649,78 @@ export default function TrackedResourcePage() {
                     ) : (
                       <>
                         <p>{t('resource.playlistVideos', { count: snapshotQuery.data.videos.length })}</p>
-                        <ul className="max-h-64 space-y-2 overflow-y-auto">
-                          {snapshotQuery.data.videos.map((video) => (
-                            <li key={video.id} className="flex items-center gap-3">
-                              {video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" className="h-12 w-20 rounded object-cover" />}
-                              <span>{video.title || video.videoId}</span>
-                            </li>
-                          ))}
+                        <ul className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
+                          {snapshotQuery.data.videos.map((video) => {
+                            const videoUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`
+
+                            return (
+                              <li
+                                key={video.id}
+                                className="rounded-lg border border-gray-200 p-3 dark:border-gray-700"
+                              >
+                                <div className="flex gap-3">
+                                  <a
+                                    href={videoUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="shrink-0"
+                                  >
+                                    {video.thumbnailUrl && (
+                                      <img
+                                        src={video.thumbnailUrl}
+                                        alt=""
+                                        className="h-16 w-28 rounded object-cover"
+                                      />
+                                    )}
+                                  </a>
+
+                                  <div className="min-w-0 flex-1">
+                                    <a
+                                      href={videoUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+                                    >
+                                      {video.title || video.videoId}
+                                    </a>
+
+                                    <p className="mt-1 break-all text-xs text-gray-500">
+                                      {video.videoId}
+                                    </p>
+
+                                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+                                      {video.videoOwnerChannelTitle && (
+                                        <span>
+                                          {t('resource.channel')}: {video.videoOwnerChannelTitle}
+                                        </span>
+                                      )}
+                                      {video.status && (
+                                        <span>
+                                          {t('resource.status')}: {video.status}
+                                        </span>
+                                      )}
+                                      {video.publishedAt && (
+                                        <span>
+                                          {t('resource.publishedAt')}: {new Date(video.publishedAt).toLocaleString(dateLocale)}
+                                        </span>
+                                      )}
+                                      {video.savedAt && (
+                                        <span>
+                                          {t('resource.savedAt')}: {new Date(video.savedAt).toLocaleString(dateLocale)}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {video.description && (
+                                  <p className="mt-2 whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-400">
+                                    {t('resource.description')}: {video.description}
+                                  </p>
+                                )}
+                              </li>
+                            )
+                          })}
                         </ul>
                       </>
                     )}
