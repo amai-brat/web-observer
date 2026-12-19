@@ -40,6 +40,8 @@ type Config struct {
 	UserAgent    string
 	MaxJitter    time.Duration
 
+	AllowPrivateAddresses bool
+
 	BackoffBase time.Duration
 	BackoffMax  time.Duration
 
@@ -74,6 +76,8 @@ func Load() (Config, error) {
 		MaxRedirects: envInt("COLLECTOR_MAX_REDIRECTS", 5),
 		UserAgent:    envString("COLLECTOR_USER_AGENT", "WebObserver-Collector/1.0"),
 		MaxJitter:    envDuration("COLLECTOR_MAX_JITTER", 15*time.Second),
+
+		AllowPrivateAddresses: envBool("COLLECTOR_ALLOW_PRIVATE_ADDRESSES", false),
 
 		BackoffBase: envDuration("COLLECTOR_BACKOFF_BASE", 30*time.Second),
 		BackoffMax:  envDuration("COLLECTOR_BACKOFF_MAX", time.Hour),
