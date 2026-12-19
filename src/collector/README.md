@@ -97,6 +97,7 @@ aws --region us-east-1 --endpoint-url http://localhost:9000 s3 mb s3://web-obser
 | `COLLECTOR_PER_HOST_BURST` | `2` | Бурст на хост |
 | `COLLECTOR_PER_HOST_CONCURRENCY` | `2` | Параллельных запросов на хост |
 | `COLLECTOR_MAX_LIMITER_DELAY` | `2s` | Максимальное ожидание лимитера до requeue |
+| `COLLECTOR_ALLOW_PRIVATE_ADDRESSES` | `false` | Отключает SSRF-защиту для приватных/loopback адресов. **Только для локальных нагрузочных тестов** (`load-test/`), не включать в production |
 | `COLLECTOR_YOUTUBE_API_KEY` | — | API-ключ YouTube Data API v3 (также читается `YOUTUBE_API_KEY`) |
 | `S3_ENDPOINT`, `S3_ACCESS_KEY`, ... | — | Параметры S3/RustFS |
 

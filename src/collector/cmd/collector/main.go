@@ -57,7 +57,12 @@ func run() error {
 		return fmt.Errorf("create S3 storage: %w", err)
 	}
 
-	httpClient, err := fetch.New(cfg.MaxRedirects, cfg.UserAgent)
+	if cfg.AllowPrivateAddresses {
+		log.Warn("SSRF private-address protection is disabled; use only for local load testing")
+	}
+	httpClient, err := fetch.NewWithOptions(cfg.MaxRedirects, cfg.UserAgent, fetch.Options{
+		AllowPrivate: cfg.AllowPrivateAddresses,
+	})
 	if err != nil {
 		return fmt.Errorf("create HTTP client: %w", err)
 	}
