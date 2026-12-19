@@ -13,7 +13,7 @@ DB_CSV="$OUT_DIR/db-stats.csv"
 CONTAINER_CSV="$OUT_DIR/container-stats.csv"
 
 printf 'timestamp,node,xact_commit,xact_rollback,connections,active_connections,tup_inserted,tup_updated,tup_deleted,replay_lag_ms,active_query_ms\n' > "$DB_CSV"
-printf 'timestamp,container,cpu_percent,mem_percent\n' > "$CONTAINER_CSV"
+printf 'timestamp,container,cpu_percent,mem_percent,usage_usec,nr_periods,nr_throttled,throttled_usec\n' > "$CONTAINER_CSV"
 
 running=1
 container_pid=""
@@ -57,15 +57,66 @@ sample_db() {
   fi
 }
 
+# Read cumulative CFS bandwidth counters for a container's cgroup so reports
+# can show whether a CPU limit actually throttled it.
+cgroup_cpu_stat() {
+  local pid="${1:-}" rel file usage_ns
+  if [[ -z "$pid" || "$pid" == "0" ]]; then
+    printf ',,,'
+    return 0
+  fi
+
+  # cgroup v2 (unified hierarchy): "0::<path>"
+  rel="$(awk -F: '$1 == "0" { print $3; exit }' "/proc/$pid/cgroup" 2>/dev/null || true)"
+  file="/sys/fs/cgroup${rel}/cpu.stat"
+  if [[ -n "$rel" && -r "$file" ]]; then
+    awk '
+      { v[$1] = $2 }
+      END {
+        printf "%s,%s,%s,%s", v["usage_usec"] + 0, v["nr_periods"] + 0, v["nr_throttled"] + 0, v["throttled_usec"] + 0
+      }
+    ' "$file"
+    return 0
+  fi
+
+  # cgroup v1 fallback: cpuacct usage (ns) + cpu.stat throttled_time (ns).
+  rel="$(awk -F: '$2 ~ /(^|,)cpuacct(,|$)/ { print $3; exit }' "/proc/$pid/cgroup" 2>/dev/null || true)"
+  if [[ -n "$rel" ]]; then
+    usage_ns="$(cat "/sys/fs/cgroup/cpu,cpuacct${rel}/cpuacct.usage" 2>/dev/null || echo 0)"
+    file="/sys/fs/cgroup/cpu,cpuacct${rel}/cpu.stat"
+    if [[ -r "$file" ]]; then
+      awk -v usage_ns="$usage_ns" '
+        { v[$1] = $2 }
+        END {
+          printf "%s,%s,%s,%s", int(usage_ns / 1000), v["nr_periods"] + 0, v["nr_throttled"] + 0, int((v["throttled_time"] + 0) / 1000)
+        }
+      ' "$file"
+      return 0
+    fi
+  fi
+
+  printf ',,,'
+  return 0
+}
+
 sample_containers() {
-  local ts="$1"
+  local ts="$1" name pid cpu mem stat
   local ids=()
   mapfile -t ids < <(docker ps -q --filter label=com.docker.compose.project=web-observer-load-test)
   if (( ${#ids[@]} == 0 )); then
     return
   fi
-  docker stats --no-stream --format '{{.Name}},{{.CPUPerc}},{{.MemPerc}}' "${ids[@]}" 2>/dev/null \
-    | awk -v ts="$ts" 'BEGIN { FS=","; OFS="," } { print ts, $1, $2, $3 }' >> "$CONTAINER_CSV" || true
+
+  declare -A pids=()
+  while read -r name pid; do
+    [[ -n "$name" ]] && pids["$name"]="$pid"
+  done < <(docker inspect -f '{{.Name}} {{.State.Pid}}' "${ids[@]}" 2>/dev/null | sed 's#^/##')
+
+  while IFS=, read -r name cpu mem; do
+    [[ -n "$name" ]] || continue
+    stat="$(cgroup_cpu_stat "${pids[$name]:-}")"
+    printf '%s,%s,%s,%s,%s\n' "$ts" "$name" "$cpu" "$mem" "$stat" >> "$CONTAINER_CSV" || true
+  done < <(docker stats --no-stream --format '{{.Name}},{{.CPUPerc}},{{.MemPerc}}' "${ids[@]}" 2>/dev/null || true)
 }
 
 (

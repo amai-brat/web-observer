@@ -89,12 +89,47 @@ The report is self-contained (no CDN, no server needed): open
 | `--write-ratio F` | `0.1` | create fraction in `mixed` scenario |
 | `--workers N` | compose default `8` | collector `COLLECTOR_WORKERS` |
 | `--instances N` | `1` | collector replicas (`--scale collector=N`) |
+| `--sized on\|off` | `off` (or `LOADTEST_SIZED`) | apply container CPU/memory limits from `compose.limits.yaml` |
 | `--no-reset` | off | reuse existing seeded resources |
 
 Each `run` recreates `core-api` with the chosen read connection string,
 stops the collector, resets and re-seeds load-test resources, starts the
 collector with the requested concurrency, waits, then runs k6 while sampling
 PostgreSQL and container stats.
+
+### Sizing profile (contention on purpose)
+
+An unconstrained stack on a modern laptop/server rarely saturates: at
+`--rate 1000` everything sits around 2–3 cores total, p95 stays ~2 ms and the
+split-on/off difference is noise. To measure behaviour under contention, apply
+the sizing overlay:
+
+```sh
+./scripts/run.sh matrix --sized on --duration 30s --rate 1000 --count 500
+```
+
+`--sized on` adds `compose.limits.yaml`, which caps the SUT containers
+(defaults in `.env.example`: Postgres nodes 2 CPU / 2 GB, `core-api` 2 CPU /
+1 GB, `collector` 1 CPU / 512 MB). `k6`, `target` and the stats sampler are
+intentionally left unconstrained so the load generator is never the bottleneck.
+Override any limit via `PG0_CPUS`, `PG0_MEM`, `API_CPUS`, `API_MEM`,
+`COLLECTOR_CPUS`, `COLLECTOR_MEM`, … in `.env` or the environment, and match
+them to real production sizing where possible. Toggling the profile recreates
+only the affected containers; Postgres volumes persist.
+
+`meta.txt` records `sized=` and `limits=`, the report pairs split-on/off only
+within the same sizing, and `container-stats.csv` additionally records the
+cumulative cgroup CFS counters (`usage_usec`, `nr_periods`, `nr_throttled`,
+`throttled_usec`) so the report can show CPU throttling (`CPU throttled` is the
+share of 100 ms CFS periods in which the cgroup was throttled). If p95/p99
+rises while `CPU throttled` is high, part of the latency is the CFS quota, not
+your code — prefer limiting budgets that are not right at the job's CPU need,
+or pin cores instead.
+
+Note that sizing only helps if the workload can actually drive the budget:
+with `--workers 8` and 50 ms target latency the collector is worker-bound at
+~160–230 obs/s regardless of CPU limits. Raise `--workers` (or lower
+`TARGET_LATENCY`) when the collector is meant to saturate the database.
 
 ## Main scenario: read/write splitting
 
@@ -127,8 +162,11 @@ And in `db-stats.csv`:
 - `tup_inserted`/`tup_updated` on `postgres0` reflect observations, snapshots,
   diffs and resource updates from the collector
 - `replay_lag_ms` shows how far standbys trail the master during writes
-- `container-stats.csv` gives CPU/memory per container (watch `postgres0` and
-  `core-api` especially)
+- `container-stats.csv` gives CPU/memory per container plus cumulative CFS
+  throttling counters (`usage_usec`, `nr_periods`, `nr_throttled`,
+  `throttled_usec`); watch `postgres0` and `core-api` especially
+- `meta.txt` records `sized=` / `limits=` so sized and unsized runs are not
+  confused; the report shows the profile per run and in split-on/off pair cards
 
 Expected outcome: splitting helps most when collector writes compete with
 `core-api` reads on the master — split-on should keep read p95/p99 lower and
@@ -202,8 +240,9 @@ The report is a single static HTML file with inline data and charts:
 
 - **Split effect (A/B)** — pairs `*-split-on` with `*-split-off` and shows the
   p95 delta, master commit throughput, and failed-request rate side by side
-- **Run comparison** — one row per run: requests/s, failure rate, p50/p95/p99,
-  commits/inserts per node, average container CPU, k6 status
+- **Run comparison** — one row per run: profile (sized/unsized), requests/s,
+  failure rate, p50/p95/p99, commits/inserts per node, average container CPU,
+  CPU throttling, k6 status
 - **Read latency / DB commit charts** — bar charts comparing every run
 - **Run detail** — pick a run to see per-second DB commits, replication lag,
   and container CPU timelines
@@ -223,8 +262,8 @@ have empty detail charts. Requires `python3` (standard library only).
 - `db-stats.csv` — per-second `pg_stat_database`, `pg_stat_activity`,
   `pg_stat_user_tables`, and replication lag samples for all three nodes
 - `container-stats.csv` — CPU/memory percentages from `docker stats`
-- `meta.txt` — scenario, split/collector mode, seed count, rate, duration,
-  worker/instance config, timestamps, k6 exit code
+- `meta.txt` — scenario, split/collector mode, sized profile and limits, seed
+  count, rate, duration, worker/instance config, timestamps, k6 exit code
 - `stats.log` — sampler stderr/errors (should normally be empty)
 
 Thresholds can be tuned with env vars when calling `run`/`matrix` (passed into

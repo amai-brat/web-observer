@@ -39,6 +39,7 @@ run options:
   --write-ratio F       Write fraction for mixed scenario (default: 0.1)
   --workers N           Override collector COLLECTOR_WORKERS
   --instances N         Scale collector to N instances (default: 1)
+  --sized on|off        Apply container CPU/memory limits (default: from LOADTEST_SIZED, off)
   --no-reset            Reuse existing seeded resources
 USAGE
 }
@@ -98,11 +99,10 @@ set_read_mode() {
 start_collector() {
   local workers="${1:-}"
   local instances="${2:-}"
-  local args=(up -d --no-deps)
+  local args=(up -d --no-deps --force-recreate)
 
   if [[ -n "$workers" ]]; then
     export COLLECTOR_WORKERS="$workers"
-    args+=(--force-recreate)
   fi
   if [[ -n "$instances" ]]; then
     args+=(--scale "collector=$instances")
@@ -138,6 +138,7 @@ run_bench() {
   local write_ratio="0.1"
   local workers=""
   local instances="1"
+  local sized="$LOADTEST_SIZED"
   local do_reset="1"
 
   while (( $# > 0 )); do
@@ -153,6 +154,7 @@ run_bench() {
       --write-ratio) write_ratio="${2:?}"; shift 2 ;;
       --workers) workers="${2:?}"; shift 2 ;;
       --instances) instances="${2:?}"; shift 2 ;;
+      --sized) sized="${2:?}"; shift 2 ;;
       --no-reset) do_reset="0"; shift ;;
       *)
         echo "unknown run option: $1" >&2
@@ -177,8 +179,14 @@ run_bench() {
     echo "invalid --collector value: $collector (expected on|off)" >&2
     return 1
   fi
+  if [[ "$sized" != "on" && "$sized" != "off" ]]; then
+    echo "invalid --sized value: $sized (expected on|off)" >&2
+    return 1
+  fi
+  export LOADTEST_SIZED="$sized"
 
   wait_for_api
+  ensure_limits
 
   local label="${name:-$(date -u +%Y%m%dT%H%M%SZ)-${scenario}-split-${split}-collector-${collector}}"
   local run_id="${label}"
@@ -220,6 +228,8 @@ write_ratio=$write_ratio
 warmup=$warmup
 workers=${workers:-default}
 instances=${instances:-default}
+sized=$sized
+limits=$(limits_spec)
 started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 META
 

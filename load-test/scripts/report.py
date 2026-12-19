@@ -148,32 +148,84 @@ def parse_container_stats(path: Path) -> dict:
                 rows.append(row)
 
     services: dict[str, list[float]] = {}
-    points: dict[str, list[dict]] = {}
+    counters: dict[str, list[dict]] = {}
     for row in rows:
         service = service_name(row["container"])
         cpu = as_float((row.get("cpu_percent") or "").replace("%", ""))
         services.setdefault(service, []).append(cpu)
-
-    if rows:
-        start = min(parse_ts(row["timestamp"]) for row in rows)
-        for row in rows:
-            service = service_name(row["container"])
-            points.setdefault(service, []).append(
+        throttle = row.get("throttled_usec")
+        if throttle not in (None, ""):
+            counters.setdefault(service, []).append(
                 {
-                    "x": round((parse_ts(row["timestamp"]) - start).total_seconds(), 2),
-                    "y": round(as_float((row.get("cpu_percent") or "").replace("%", "")), 2),
+                    "timestamp": parse_ts(row["timestamp"]),
+                    "nr_periods": as_int(row.get("nr_periods")),
+                    "nr_throttled": as_int(row.get("nr_throttled")),
+                    "throttled_usec": as_int(throttle),
                 }
             )
+
+    start = min((parse_ts(row["timestamp"]) for row in rows), default=None)
+    points: dict[str, list[dict]] = {}
+    for row in rows:
+        service = service_name(row["container"])
+        points.setdefault(service, []).append(
+            {
+                "x": round((parse_ts(row["timestamp"]) - start).total_seconds(), 2),
+                "y": round(as_float((row.get("cpu_percent") or "").replace("%", "")), 2),
+            }
+        )
+
+    throttle_info = parse_throttle_counters(counters)
 
     summary = {
         service: {
             "avg_cpu": round(mean(values), 2) if values else 0,
             "max_cpu": round(max(values), 2) if values else 0,
             "points": points.get(service, []),
+            **throttle_info.get(service, {}),
         }
         for service, values in services.items()
     }
     return {"services": summary, "samples": len(rows)}
+
+
+def parse_throttle_counters(counters: dict[str, list[dict]]) -> dict[str, dict]:
+    """Turn cumulative CFS throttling counters into per-run aggregates."""
+    result: dict[str, dict] = {}
+    for service, items in counters.items():
+        items.sort(key=lambda item: item["timestamp"])
+        if len(items) < 2:
+            continue
+        t0, t1 = items[0]["timestamp"], items[-1]["timestamp"]
+        elapsed = max((t1 - t0).total_seconds(), 1e-9)
+        throttled_usec = 0
+        nr_periods = 0
+        nr_throttled = 0
+        throttle_points = []
+        for previous, current in zip(items, items[1:]):
+            d_periods = max(0, current["nr_periods"] - previous["nr_periods"])
+            d_nr = max(0, current["nr_throttled"] - previous["nr_throttled"])
+            d_usec = max(0, current["throttled_usec"] - previous["throttled_usec"])
+            throttled_usec += d_usec
+            nr_periods += d_periods
+            nr_throttled += d_nr
+            # Fraction of CFS periods during which the cgroup was throttled.
+            period_pct = (d_nr / d_periods * 100) if d_periods else 0.0
+            throttle_points.append(
+                {
+                    "x": round((current["timestamp"] - t0).total_seconds(), 2),
+                    "y": round(period_pct, 2),
+                }
+            )
+        result[service] = {
+            "throttled_pct": round((nr_throttled / nr_periods * 100) if nr_periods else 0.0, 2),
+            "throttled_time_pct": round(throttled_usec / (elapsed * 1_000_000) * 100, 2),
+            "throttled_usec": throttled_usec,
+            "nr_periods": nr_periods,
+            "nr_throttled": nr_throttled,
+            "throttle_points": throttle_points,
+        }
+    return result
 
 
 def load_run(run_dir: Path) -> dict | None:
@@ -217,6 +269,8 @@ def load_run(run_dir: Path) -> dict | None:
         "rate": as_int(meta.get("rate")),
         "workers": meta.get("workers", ""),
         "instances": meta.get("instances", ""),
+        "sized": meta.get("sized", "off") or "off",
+        "limits": meta.get("limits", "none") or "none",
         "k6_exit": as_int(meta.get("k6_exit")),
         "started_at": meta.get("started_at", ""),
         "finished_at": meta.get("finished_at", ""),
@@ -253,7 +307,10 @@ def build_pairs(runs: list[dict]) -> list[dict]:
         match = re.match(r"^(.*)-split-(on|off)$", run["name"])
         if not match:
             continue
-        pairs.setdefault(match.group(1), {})[match.group(2)] = run
+        sizing = "sized" if run.get("sized") == "on" else "unsized"
+        # Never pair a sized run against an unsized one.
+        key = f"{match.group(1)} [{sizing}]"
+        pairs.setdefault(key, {})[match.group(2)] = run
 
     result = []
     for key, modes in sorted(pairs.items()):
@@ -284,6 +341,8 @@ def build_pairs(runs: list[dict]) -> list[dict]:
                 "master_off": master_commits(off),
                 "collector": on["collector"],
                 "scenario": on["scenario"],
+                "sized": on.get("sized", "off"),
+                "limits": on.get("limits", "none"),
             }
         )
     return result
@@ -308,6 +367,16 @@ def build_table(runs: list[dict]) -> str:
             for name in ("postgres0", "core-api", "collector")
             if name in services
         )
+        throttled = " · ".join(
+            f"{name} {fmt(services.get(name, {}).get('throttled_pct'), 1)}%"
+            for name in ("postgres0", "core-api", "collector")
+            if (services.get(name, {}).get("throttled_pct") or 0) >= 0.05
+        )
+        sized = run.get("sized", "off")
+        profile = (
+            f'<span class="pill {"on" if sized == "on" else "off"}">{"sized" if sized == "on" else "unsized"}</span>'
+            f'<div class="sub" title="{html.escape(run.get("limits", "none"))}">{html.escape(run.get("limits", "none"))}</div>'
+        )
         status = "ok" if run["k6_exit"] == 0 else f"k6 exit {run['k6_exit']}"
         rows.append(
             "<tr>"
@@ -315,6 +384,7 @@ def build_table(runs: list[dict]) -> str:
             f"<td>{html.escape(run['scenario'])}</td>"
             f"<td><span class=\"pill {html.escape(run['split'])}\">{html.escape(run['split'])}</span></td>"
             f"<td>{html.escape(run['collector'])}</td>"
+            f"<td class=\"wrap\">{profile}</td>"
             f"<td class=\"num\">{run['requests']:,}</td>"
             f"<td class=\"num\">{fmt(run['requests_per_sec'], 1)}</td>"
             f"<td class=\"num\">{pct(run['failed_rate'])}</td>"
@@ -325,6 +395,7 @@ def build_table(runs: list[dict]) -> str:
             f"<td class=\"num\">{commits}</td>"
             f"<td class=\"num\">{inserts}</td>"
             f"<td class=\"wrap\">{html.escape(cpu)}</td>"
+            f"<td class=\"wrap\">{html.escape(throttled) if throttled else '—'}</td>"
             f"<td>{html.escape(status)}</td>"
             "</tr>"
         )
@@ -351,10 +422,16 @@ def build_pair_cards(pairs: list[dict]) -> str:
             verdict = f"{change:+.1f}% p95 change (within noise)"
             tone = "neutral"
 
+        limits_line = ""
+        if pair.get("sized") == "on":
+            limits_line = (
+                f'<div class="sub limits">limits: {html.escape(pair.get("limits") or "none")}</div>'
+            )
         cards.append(
             f"""
             <article class="pair-card {tone}">
               <div class="pair-title">{html.escape(pair['key'])} <span class="sub">collector={html.escape(pair['collector'])}, scenario={html.escape(pair['scenario'])}</span></div>
+              {limits_line}
               <div class="pair-grid">
                 <div><span class="label">split on p95</span><strong>{fmt(pair['p95_on'], 1)} ms</strong></div>
                 <div><span class="label">split off p95</span><strong>{fmt(pair['p95_off'], 1)} ms</strong></div>
@@ -400,7 +477,7 @@ def main() -> int:
 
     table_html = build_table(runs)
     if not table_html:
-        table_html = '<tr><td colspan="15" class="muted">No results yet. Run <code>./scripts/run.sh matrix</code> first.</td></tr>'
+        table_html = '<tr><td colspan="17" class="muted">No results yet. Run <code>./scripts/run.sh matrix</code> first.</td></tr>'
 
     document = f"""<!doctype html>
 <html lang="en">
@@ -438,6 +515,7 @@ def main() -> int:
   header {{ display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }}
   .muted, .sub {{ color: var(--muted); }}
   .sub {{ font-size: 11px; }}
+  .limits {{ white-space: normal; word-break: break-word; margin: -4px 0 10px; }}
   main {{ max-width: 1500px; margin: 0 auto; display: grid; gap: 18px; }}
   .panel {{ background: linear-gradient(180deg, var(--panel), #0f172b); border: 1px solid var(--border); border-radius: 16px; padding: 18px; box-shadow: 0 18px 45px rgba(0,0,0,.22); overflow: hidden; }}
   .pairs {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }}
@@ -452,7 +530,7 @@ def main() -> int:
   .pair-card.good .verdict {{ color: var(--good); }}
   .pair-card.bad .verdict {{ color: var(--bad); }}
   .table-wrap {{ overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }}
-  table {{ width: 100%; border-collapse: collapse; min-width: 1180px; }}
+  table {{ width: 100%; border-collapse: collapse; min-width: 1360px; }}
   th, td {{ padding: 9px 10px; text-align: left; border-bottom: 1px solid rgba(38,51,85,.7); vertical-align: top; white-space: nowrap; }}
   th {{ position: sticky; top: 0; background: #101a33; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; z-index: 1; }}
   tr:last-child td {{ border-bottom: 0; }}
@@ -501,10 +579,10 @@ def main() -> int:
       <table>
         <thead>
           <tr>
-            <th>Run</th><th>Scenario</th><th>Read</th><th>Collector</th>
+            <th>Run</th><th>Scenario</th><th>Read</th><th>Collector</th><th>Profile</th>
             <th>Requests</th><th>Req/s</th><th>Failed</th>
             <th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>max ms</th>
-            <th>commits/s p0/p1/p2</th><th>inserts/s p0/p1/p2</th><th>CPU avg</th><th>Status</th>
+            <th>commits/s p0/p1/p2</th><th>inserts/s p0/p1/p2</th><th>CPU avg</th><th>CPU throttled</th><th>Status</th>
           </tr>
         </thead>
         <tbody>{table_html}</tbody>
@@ -543,6 +621,9 @@ def main() -> int:
     <h3 style="margin-top: 18px">Container CPU (%)</h3>
     <div class="legend" id="detail-cpu-legend"></div>
     <div class="chart" id="detail-cpu-chart"></div>
+    <h3 style="margin-top: 18px">CPU throttling (% of CFS periods)</h3>
+    <div class="legend" id="detail-throttle-legend"></div>
+    <div class="chart" id="detail-throttle-chart"></div>
   </section>
 
   <section class="panel">
@@ -724,7 +805,7 @@ def main() -> int:
   byRecency.forEach(({{ run, index }}) => {{
     const option = document.createElement('option');
     option.value = String(index);
-    option.textContent = `${{run.name}}  (${{run.split || '?'}}, collector ${{run.collector || '?'}})`;
+    option.textContent = `${{run.name}}  (${{run.split || '?'}}, collector ${{run.collector || '?'}}, ${{run.sized === 'on' ? 'sized' : 'unsized'}})`;
     select.appendChild(option);
   }});
   if (byRecency.length) select.value = String(byRecency[0].index);
@@ -756,6 +837,15 @@ def main() -> int:
       }})));
     legend('detail-cpu-legend', cpuSeries);
     lineChart('detail-cpu-chart', cpuSeries, {{ unit: '%' }});
+
+    const throttleSeries = seriesColors(services
+      .filter((name) => run.containers.services[name] && (run.containers.services[name].throttle_points || []).length)
+      .map((name) => ({{
+        name,
+        points: run.containers.services[name].throttle_points,
+      }})));
+    legend('detail-throttle-legend', throttleSeries);
+    lineChart('detail-throttle-chart', throttleSeries, {{ unit: '%' }});
   }}
 
   select.addEventListener('change', renderDetail);
