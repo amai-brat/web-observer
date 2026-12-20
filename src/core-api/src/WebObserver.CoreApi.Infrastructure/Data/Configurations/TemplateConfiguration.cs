@@ -49,6 +49,14 @@ internal class TemplateConfiguration : IEntityTypeConfiguration<Template>
                 Description = "Отслеживание плейлиста YouTube: добавленные, удалённые, изменённые и ставшие недоступными ролики.",
                 SupportsStorage = false,
                 Discriminator = "youtube_playlist",
+            },
+            new Template
+            {
+                Id = 3,
+                Name = "Элемент HTML",
+                Description = "Отслеживание элемента HTML-страницы по XPath: фиксирует изменения разметки и текста. Страница загружается без выполнения JavaScript.",
+                SupportsStorage = false,
+                Discriminator = "html_element",
             });
     }
 }

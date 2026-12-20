@@ -63,7 +63,8 @@ internal class TrackedResourceConfiguration : IEntityTypeConfiguration<TrackedRe
 
         builder.HasDiscriminator<string>("discriminator")
             .HasValue<FileTrackedResource>("file")
-            .HasValue<YoutubePlaylistTrackedResource>("youtube_playlist");
+            .HasValue<YoutubePlaylistTrackedResource>("youtube_playlist")
+            .HasValue<HtmlElementTrackedResource>("html_element");
 
         builder.Property<string>("discriminator")
             .HasColumnName("discriminator")
@@ -120,5 +121,22 @@ internal class YoutubePlaylistTrackedResourceConfiguration : IEntityTypeConfigur
             .WithOne(x => x.TrackedResource)
             .HasForeignKey(x => x.TrackedResourceId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>
+/// Конфигурация наследника TPH для отслеживания элементов HTML-страниц.
+/// </summary>
+internal class HtmlElementTrackedResourceConfiguration : IEntityTypeConfiguration<HtmlElementTrackedResource>
+{
+    public void Configure(EntityTypeBuilder<HtmlElementTrackedResource> builder)
+    {
+        builder.Property(x => x.PageUrl)
+            .HasColumnName("page_url")
+            .HasMaxLength(2048);
+
+        builder.Property(x => x.XPath)
+            .HasColumnName("xpath")
+            .HasMaxLength(2048);
     }
 }

@@ -138,7 +138,7 @@ public class AuthEndpointsTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var content = await response.Content.ReadFromJsonAsync<GetTemplatesResponse>();
         Assert.NotNull(content);
-        Assert.Equal(2, content!.Templates.Count);
+        Assert.Equal(3, content!.Templates.Count);
 
         var template = content.Templates[0];
         Assert.Equal(1, template.Id);
@@ -151,5 +151,11 @@ public class AuthEndpointsTests
         Assert.Equal("Плейлист YouTube", playlistTemplate.Name);
         Assert.Equal("youtube_playlist", playlistTemplate.Discriminator);
         Assert.False(playlistTemplate.SupportsStorage);
+
+        var htmlElementTemplate = content.Templates[2];
+        Assert.Equal(3, htmlElementTemplate.Id);
+        Assert.Equal("Элемент HTML", htmlElementTemplate.Name);
+        Assert.Equal("html_element", htmlElementTemplate.Discriminator);
+        Assert.False(htmlElementTemplate.SupportsStorage);
     }
 }

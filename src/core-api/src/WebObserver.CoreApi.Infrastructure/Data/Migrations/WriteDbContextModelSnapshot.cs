@@ -17,13 +17,13 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212202132_AddPlaylistName";
+    public override string LastMigrationId => "20261219125232_AddHtmlElementTemplate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -82,6 +82,30 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_file_snapshots");
 
                 b.ToTable("file_snapshots");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.HtmlElementSnapshot", b =>
+            {
+                b.Property<Guid>("ObservationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("observation_id");
+
+                b.Property<string>("InnerHtml")
+                    .HasColumnType("text")
+                    .HasColumnName("inner_html");
+
+                b.Property<string>("OuterHtml")
+                    .HasColumnType("text")
+                    .HasColumnName("outer_html");
+
+                b.Property<string>("TextContent")
+                    .HasColumnType("text")
+                    .HasColumnName("text_content");
+
+                b.HasKey("ObservationId")
+                    .HasName("pk_html_element_snapshots");
+
+                b.ToTable("html_element_snapshots");
             });
 
         modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.Observation", b =>
@@ -242,6 +266,14 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                         Description = "Отслеживание плейлиста YouTube: добавленные, удалённые, изменённые и ставшие недоступными ролики.",
                         Discriminator = "youtube_playlist",
                         Name = "Плейлист YouTube",
+                        SupportsStorage = false
+                    },
+                    new
+                    {
+                        Id = 3,
+                        Description = "Отслеживание элемента HTML-страницы по XPath: фиксирует изменения разметки и текста. Страница загружается без выполнения JavaScript.",
+                        Discriminator = "html_element",
+                        Name = "Элемент HTML",
                         SupportsStorage = false
                     });
             });
@@ -441,6 +473,27 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                 b.HasDiscriminator().HasValue("file");
             });
 
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.HtmlElementTrackedResource", b =>
+            {
+                b.HasBaseType("WebObserver.CoreApi.Core.Entities.TrackedResource");
+
+                b.Property<string>("PageUrl")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("page_url");
+
+                b.Property<string>("XPath")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("xpath");
+
+                b.ToTable("tracked_resources");
+
+                b.HasDiscriminator().HasValue("html_element");
+            });
+
         modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.YoutubePlaylistTrackedResource", b =>
             {
                 b.HasBaseType("WebObserver.CoreApi.Core.Entities.TrackedResource");
@@ -490,6 +543,18 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_file_snapshots_observations_observation_id");
+
+                b.Navigation("Observation");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.HtmlElementSnapshot", b =>
+            {
+                b.HasOne("WebObserver.CoreApi.Core.Entities.Observation", "Observation")
+                    .WithOne()
+                    .HasForeignKey("WebObserver.CoreApi.Core.Entities.HtmlElementSnapshot", "ObservationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_html_element_snapshots_observations_observation_id");
 
                 b.Navigation("Observation");
             });
