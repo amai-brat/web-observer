@@ -85,6 +85,11 @@ const resources = {
         deleteConfirm: 'Вы действительно хотите удалить этот ресурс?',
         saveSnapshots: 'Сохранять снапшоты в хранилище',
         deleteSuccess: 'Ресурс успешно удалён!',
+        pageUrl: 'URL страницы',
+        selector: 'Что сохранять',
+        selectorInnerHTML: 'innerHTML — внутренний HTML элемента',
+        selectorOuterHTML: 'outerHTML — элемент целиком с тегами',
+        selectorTextContent: 'textContent — только текст',
       },
       resource: {
         information: 'Информация о ресурсе',
@@ -158,6 +163,7 @@ const resources = {
         savedAt: 'Сохранено',
         description: 'Описание',
         openOnYoutube: 'Открыть на YouTube',
+        snapshotContent: 'Содержимое снимка',
       },
       schedule: {
         day: 'Каждый день',
@@ -248,6 +254,11 @@ const resources = {
         resourcesFound: 'Resources found',
         noResults: 'No resources match the selected filters',
         saveSnapshots: 'Save snapshots to storage',
+        pageUrl: 'Page URL',
+        selector: 'What to capture',
+        selectorInnerHTML: 'innerHTML — element inner HTML',
+        selectorOuterHTML: 'outerHTML — element with its tags',
+        selectorTextContent: 'textContent — text only',
       },
       resource: {
         information: 'Resource information',
@@ -321,6 +332,7 @@ const resources = {
         savedAt: 'Saved',
         description: 'Description',
         openOnYoutube: 'Open on YouTube',
+        snapshotContent: 'Snapshot content',
       },
       schedule: {
         day: 'Every day',
