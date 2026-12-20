@@ -316,6 +316,12 @@ export default function HomePage() {
                     </option>
                   ))}
               </select>
+
+              {selectedTemplate?.triggerDescription && (
+                <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                  {t('home.notificationTrigger')}: {selectedTemplate.triggerDescription}
+                </p>
+              )}
             </div>
 
             <div>

@@ -60,7 +60,11 @@ func (s *Store) Close() {
 const claimSelect = `
 SELECT tr.id::text,
        tr.user_id::text,
+       u.email,
        tr.template_id,
+       t.name,
+       t.trigger,
+       t.trigger_description,
        tr.cron_expression,
        tr.save_to_storage,
        t.supports_storage,
@@ -73,6 +77,7 @@ SELECT tr.id::text,
        tr.consecutive_failures
 FROM tracked_resources tr
 JOIN templates t ON t.id = tr.template_id
+JOIN users u ON u.id = tr.user_id
 WHERE tr.is_deleted = false
   AND tr.ended_at IS NULL
   AND (tr.next_run_at IS NULL OR tr.next_run_at <= now())
@@ -114,7 +119,11 @@ func (s *Store) Claim(ctx context.Context, instanceID string, limit int, lease t
 		if err := rows.Scan(
 			&resource.ID,
 			&resource.UserID,
+			&resource.UserEmail,
 			&resource.TemplateID,
+			&resource.TemplateName,
+			&resource.Trigger,
+			&resource.TriggerDescription,
 			&resource.CronExpression,
 			&save,
 			&resource.SupportsStorage,

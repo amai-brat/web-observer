@@ -133,6 +133,40 @@ services:
       retries: 3
       start_period: 40s
 
+  # mailbox for local email testing
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_HTTP_PORT:-8025}:8025"
+    volumes:
+      - mailpit_data:/data
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 500
+    restart: unless-stopped
+
+  # message broker for collector -> core-api notifications
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-webobserver}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-webobserver}
+    ports:
+      - "${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
   # gateway
   caddy:
     build:
@@ -172,6 +206,10 @@ services:
         condition: service_healthy
       rustfs:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -184,6 +222,17 @@ services:
       S3Options__SecretKey: ${RUSTFS_SECRET_KEY:-rustfsadmin}
       S3Options__Bucket: ${S3_BUCKET:-web-observer}
       S3Options__ForcePathStyle: "true"
+      RabbitMqOptions__HostName: rabbitmq
+      RabbitMqOptions__Port: "5672"
+      RabbitMqOptions__UserName: ${RABBITMQ_USER:-webobserver}
+      RabbitMqOptions__Password: ${RABBITMQ_PASSWORD:-webobserver}
+      RabbitMqOptions__Exchange: ${RABBITMQ_NOTIFICATION_EXCHANGE:-web-observer.notifications}
+      RabbitMqOptions__Queue: ${RABBITMQ_NOTIFICATION_QUEUE:-web-observer.notifications.email}
+      RabbitMqOptions__RoutingKey: ${RABBITMQ_NOTIFICATION_ROUTING_KEY:-email}
+      SmtpOptions__Host: mailpit
+      SmtpOptions__Port: "1025"
+      SmtpOptions__FromAddress: ${SMTP_FROM_ADDRESS:-noreply@web-observer.local}
+      SmtpOptions__FromName: ${SMTP_FROM_NAME:-WebObserver}
     expose:
       - "8080"
     restart: unless-stopped
@@ -198,6 +247,8 @@ services:
         condition: service_healthy
       rustfs:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       COLLECTOR_DATABASE_URL: postgres://${POSTGRES_USER:-appuser}:${POSTGRES_PASSWORD:-app_password}@postgres0:5432/${POSTGRES_DB:-appuser}?sslmode=disable
       S3_ENDPOINT: http://rustfs:9000
@@ -207,6 +258,10 @@ services:
       S3_BUCKET: ${S3_BUCKET:-web-observer}
       S3_FORCE_PATH_STYLE: "true"
       COLLECTOR_YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      COLLECTOR_RABBITMQ_URL: amqp://${RABBITMQ_USER:-webobserver}:${RABBITMQ_PASSWORD:-webobserver}@rabbitmq:5672/
+      COLLECTOR_RABBITMQ_EXCHANGE: ${RABBITMQ_NOTIFICATION_EXCHANGE:-web-observer.notifications}
+      COLLECTOR_RABBITMQ_QUEUE: ${RABBITMQ_NOTIFICATION_QUEUE:-web-observer.notifications.email}
+      COLLECTOR_RABBITMQ_ROUTING_KEY: ${RABBITMQ_NOTIFICATION_ROUTING_KEY:-email}
       COLLECTOR_LOG_LEVEL: ${COLLECTOR_LOG_LEVEL:-info}
     restart: unless-stopped
 
@@ -236,3 +291,5 @@ volumes:
   logs:
   caddy_data:
   caddy_config:
+  rabbitmq_data:
+  mailpit_data:

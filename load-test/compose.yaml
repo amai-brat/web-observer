@@ -115,6 +115,8 @@ services:
       S3Options__SecretKey: ${RUSTFS_SECRET_KEY:-rustfsadmin}
       S3Options__Bucket: ${S3_BUCKET:-web-observer}
       S3Options__ForcePathStyle: "true"
+      # Email notifications are disabled in load tests.
+      RabbitMqOptions__Enabled: "false"
 
   collector:
     build:
@@ -139,6 +141,7 @@ services:
       COLLECTOR_PER_HOST_CONCURRENCY: ${COLLECTOR_PER_HOST_CONCURRENCY:-1000}
       COLLECTOR_MAX_LIMITER_DELAY: ${COLLECTOR_MAX_LIMITER_DELAY:-2s}
       COLLECTOR_ALLOW_PRIVATE_ADDRESSES: "true"
+      COLLECTOR_NOTIFICATIONS_ENABLED: "false"
       COLLECTOR_LOG_LEVEL: ${COLLECTOR_LOG_LEVEL:-info}
       # S3 is intentionally unused by the DB load scenarios (save_to_storage=false).
       S3_ENDPOINT: http://rustfs:9000

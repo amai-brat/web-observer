@@ -145,17 +145,23 @@ public class AuthEndpointsTests
         Assert.Equal("Файл в интернете", template.Name);
         Assert.Equal("file", template.Discriminator);
         Assert.True(template.SupportsStorage);
+        Assert.Equal("file_sha256_changed", template.Trigger);
+        Assert.Equal("Изменился SHA-256 файла", template.TriggerDescription);
 
         var playlistTemplate = content.Templates[1];
         Assert.Equal(2, playlistTemplate.Id);
         Assert.Equal("Плейлист YouTube", playlistTemplate.Name);
         Assert.Equal("youtube_playlist", playlistTemplate.Discriminator);
         Assert.False(playlistTemplate.SupportsStorage);
+        Assert.Equal("youtube_video_unavailable", playlistTemplate.Trigger);
+        Assert.Equal("Ролик плейлиста стал недоступен", playlistTemplate.TriggerDescription);
 
         var htmlElementTemplate = content.Templates[2];
         Assert.Equal(3, htmlElementTemplate.Id);
         Assert.Equal("Элемент HTML", htmlElementTemplate.Name);
         Assert.Equal("html_element", htmlElementTemplate.Discriminator);
         Assert.False(htmlElementTemplate.SupportsStorage);
+        Assert.Equal("html_element_value_changed", htmlElementTemplate.Trigger);
+        Assert.Equal("Изменилось значение элемента HTML", htmlElementTemplate.TriggerDescription);
     }
 }

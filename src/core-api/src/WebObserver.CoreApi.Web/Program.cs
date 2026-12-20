@@ -4,6 +4,7 @@ using WebObserver.CoreApi.Feature;
 using WebObserver.CoreApi.Feature.Abstractions;
 using WebObserver.CoreApi.Infrastructure.Auth;
 using WebObserver.CoreApi.Infrastructure.Data;
+using WebObserver.CoreApi.Infrastructure.Notifications;
 using WebObserver.CoreApi.Infrastructure.S3;
 using WebObserver.CoreApi.Web;
 
@@ -12,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddData(builder.Configuration);
 builder.Services.AddAuth(builder.Configuration);
 builder.Services.AddS3(builder.Configuration);
+builder.Services.AddNotifications(builder.Configuration);
 builder.Services.AddFeatures();
 
 builder.Services.AddHttpContextAccessor();
