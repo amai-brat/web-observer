@@ -14,8 +14,6 @@ export interface TemplatesResponse {
   templates: Template[]
 }
 
-export type TrackedResourceDiscriminator = 'file' | 'youtube_playlist' | 'html_element'
-
 export interface TrackedResource {
   id: string
   templateId: number
@@ -64,11 +62,8 @@ export interface YoutubePlaylistTrackedResourceDetails extends TrackedResourceDe
 export interface HtmlElementTrackedResourceDetails extends TrackedResourceDetailsBase {
   $type: 'html_element'
   pageUrl: string
-  xpath: string
-  selector: HtmlElementSelector
+  xPath: string
 }
-
-export type HtmlElementSelector = 'innerHTML' | 'outerHTML' | 'textContent'
 
 export type TrackedResourceDetails =
   | FileTrackedResourceDetails
@@ -103,8 +98,7 @@ export interface CreateHtmlElementTrackedResourceRequest {
   templateId: number
   cronExpression: string
   pageUrl: string
-  xpath: string
-  selector: HtmlElementSelector
+  xPath: string
 }
 
 export type CreateTrackedResourceRequest =
@@ -178,9 +172,8 @@ export interface PlaylistSnapshotSummary {
 
 export interface HtmlElementSnapshotSummary {
   $type: 'html_element'
-  sha256Sum: string
-  length: number
-  selector: HtmlElementSelector
+  found: boolean
+  textPreview: string | null
 }
 
 export type SnapshotSummary =
@@ -203,7 +196,8 @@ export interface PlaylistDiffSummary {
 
 export interface HtmlElementDiffSummary {
   $type: 'html_element'
-  contentChanged: boolean
+  textChanged: boolean
+  foundChanged: boolean
 }
 
 export type DiffSummary =
@@ -265,13 +259,17 @@ export interface PlaylistDiffPayload {
   unavailable: PlaylistUnavailableChange[]
 }
 
+export interface HtmlElementContent {
+  innerHtml: string
+  outerHtml: string
+  textContent: string
+}
+
 export interface HtmlElementDiffPayload {
   $type: 'html_element'
-  contentChanged: boolean
-  sha256ChangedFrom: string | null
-  sha256ChangedTo: string | null
-  lengthChangedFrom: number | null
-  lengthChangedTo: number | null
+  textChanged: boolean
+  previous: HtmlElementContent | null
+  current: HtmlElementContent | null
 }
 
 export type DiffPayload =
@@ -304,11 +302,10 @@ export interface PlaylistSnapshotResponse {
 
 export interface HtmlElementSnapshotResponse {
   $type: 'html_element'
-  sha256Sum: string
-  length: number
-  selector: HtmlElementSelector
-  xpath: string
-  content: string
+  found: boolean
+  innerHtml: string | null
+  outerHtml: string | null
+  textContent: string | null
   observationId: string
   occuredAt: string
 }

@@ -13,7 +13,7 @@ import {
   updateTrackedResourceSchedule,
 } from '../../entities/user/tracked-resource/api'
 import type {
-  HtmlElementSelector,
+  ObservationListItem,
   TrackedResourceDetails,
 } from '../../entities/user/tracked-resource/api'
 
@@ -24,12 +24,6 @@ const schedules = [
 ] as const
 
 type Schedule = (typeof schedules)[number]['value']
-
-const selectorLabelKeys: Record<HtmlElementSelector, string> = {
-  innerHTML: 'home.selectorInnerHTML',
-  outerHTML: 'home.selectorOuterHTML',
-  textContent: 'home.selectorTextContent',
-}
 
 function getScheduleFromCron(cron: string): Schedule | null {
   return schedules.find((item) => item.cron === cron)?.value ?? null
@@ -49,6 +43,37 @@ function getResourceUrl(resource: TrackedResourceDetails): string {
     case 'html_element':
       return resource.pageUrl
   }
+}
+
+function getHtmlElementDiffKey({ snapshotSummary, diffSummary }: ObservationListItem) {
+  if (
+    snapshotSummary.$type !== 'html_element' ||
+    diffSummary?.$type !== 'html_element'
+  ) {
+    return 'resource.noChanges'
+  }
+
+  if (diffSummary.foundChanged) {
+    return snapshotSummary.found
+      ? 'resource.elementAppeared'
+      : 'resource.elementDisappeared'
+  }
+
+  return diffSummary.textChanged
+    ? 'resource.elementTextChanged'
+    : 'resource.elementMarkupChanged'
+}
+
+// Разметка получена с чужого сайта, поэтому выводится только как текст.
+function HtmlElementValue({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-2 font-semibold">{title}</p>
+      <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-3 text-xs dark:bg-gray-800">
+        {value}
+      </pre>
+    </div>
+  )
 }
 
 export default function TrackedResourcePage() {
@@ -264,25 +289,14 @@ export default function TrackedResourcePage() {
           </div>
 
           {resource.$type === 'html_element' && (
-            <>
-              <div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  XPath
-                </p>
-                <p className="mt-1 break-all font-medium text-gray-900 dark:text-white">
-                  {resource.xpath}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {t('home.selector')}
-                </p>
-                <p className="mt-1 font-medium text-gray-900 dark:text-white">
-                  {t(selectorLabelKeys[resource.selector])}
-                </p>
-              </div>
-            </>
+            <div>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                XPath
+              </p>
+              <p className="mt-1 break-all font-medium text-gray-900 dark:text-white">
+                {resource.xPath}
+              </p>
+            </div>
           )}
 
           <div>
@@ -440,13 +454,21 @@ export default function TrackedResourcePage() {
                                 videos: item.snapshotSummary.videoCount,
                                 unavailable: item.snapshotSummary.unavailableVideoCount,
                               })
-                            : `${item.snapshotSummary.length.toLocaleString(dateLocale)} bytes`}
+                            : item.snapshotSummary.found
+                              ? t('resource.elementFound')
+                              : t('resource.elementNotFound')}
                       </span>
                     </div>
 
                     {item.snapshotSummary.$type === 'file' && (
                       <p className="mt-2 break-all text-xs text-gray-500 dark:text-gray-400">
                         SHA-256: {item.snapshotSummary.sha256Sum}
+                      </p>
+                    )}
+
+                    {item.snapshotSummary.$type === 'html_element' && item.snapshotSummary.textPreview && (
+                      <p className="mt-2 break-words text-xs text-gray-500 dark:text-gray-400">
+                        {item.snapshotSummary.textPreview}
                       </p>
                     )}
 
@@ -464,9 +486,7 @@ export default function TrackedResourcePage() {
                                 changed: item.diffSummary.changed,
                                 unavailable: item.diffSummary.unavailable,
                               })
-                            : item.diffSummary.contentChanged
-                              ? t('resource.changesFound')
-                              : t('resource.noChanges')}
+                            : t(getHtmlElementDiffKey(item))}
                     </p>
 
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -670,40 +690,26 @@ export default function TrackedResourcePage() {
                     {diffQuery.data.payload.$type === 'html_element' && (
                       <>
                         <p>
-                          {t('resource.contentChanged')}{' '}
-                          <strong>
-                            {diffQuery.data.payload.contentChanged
-                              ? t('resource.yes')
-                              : t('resource.no')}
-                          </strong>
+                          {t('resource.textChanged')}{' '}
+                          <strong>{diffQuery.data.payload.textChanged ? t('resource.yes') : t('resource.no')}</strong>
                         </p>
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
-                            <p className="mb-2 font-semibold">SHA-256</p>
-                            <p className="break-all">
-                              {t('resource.before')}:{' '}
-                              {diffQuery.data.payload.sha256ChangedFrom ?? '—'}
-                            </p>
-                            <p className="break-all">
-                              {t('resource.after')}:{' '}
-                              {diffQuery.data.payload.sha256ChangedTo ?? '—'}
-                            </p>
-                          </div>
-
-                          <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
-                            <p className="mb-2 font-semibold">
-                              {t('resource.size')}
-                            </p>
-                            <p>
-                              {t('resource.before')}:{' '}
-                              {diffQuery.data.payload.lengthChangedFrom ?? '—'}
-                            </p>
-                            <p>
-                              {t('resource.after')}:{' '}
-                              {diffQuery.data.payload.lengthChangedTo ?? '—'}
-                            </p>
-                          </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          {[
+                            { label: t('resource.before'), content: diffQuery.data.payload.previous },
+                            { label: t('resource.after'), content: diffQuery.data.payload.current },
+                          ].map(({ label, content }) => (
+                            <section key={label} className="min-w-0 space-y-3">
+                              <h3 className="font-semibold">{label}</h3>
+                              {content ? (
+                                <>
+                                  <HtmlElementValue title="textContent" value={content.textContent} />
+                                  <HtmlElementValue title="outerHTML" value={content.outerHtml} />
+                                </>
+                              ) : (
+                                <p className="text-gray-500">{t('resource.elementNotFound')}</p>
+                              )}
+                            </section>
+                          ))}
                         </div>
                       </>
                     )}
@@ -737,17 +743,6 @@ export default function TrackedResourcePage() {
                         <p className="break-all">SHA-256: {snapshotQuery.data.sha256Sum}</p>
                         <p>{t('resource.size')}: {snapshotQuery.data.length.toLocaleString(dateLocale)} bytes</p>
                         <p className="break-all">ETag: {snapshotQuery.data.etag ?? '—'}</p>
-                        <p>
-                          {t('resource.observedAt')}:{' '}
-                          {new Date(
-                            snapshotQuery.data.occuredAt,
-                          ).toLocaleString(dateLocale)}
-                        </p>
-                        {snapshotQuery.data.presignedUrl && (
-                          <a href={snapshotQuery.data.presignedUrl} target="_blank" rel="noreferrer" className="inline-block text-blue-600 hover:underline dark:text-blue-400">
-                            {t('resource.openStoredFile')}
-                          </a>
-                        )}
                       </>
                     )}
 
@@ -827,44 +822,32 @@ export default function TrackedResourcePage() {
                             )
                           })}
                         </ul>
-
-                        <p>
-                          {t('resource.observedAt')}:{' '}
-                          {new Date(
-                            snapshotQuery.data.occuredAt,
-                          ).toLocaleString(dateLocale)}
-                        </p>
                       </>
                     )}
 
                     {snapshotQuery.data.$type === 'html_element' && (
-                      <>
-                        <p>
-                          {t('resource.observedAt')}:{' '}
-                          {new Date(
-                            snapshotQuery.data.occuredAt,
-                          ).toLocaleString(dateLocale)}
-                        </p>
+                      snapshotQuery.data.found ? (
+                        <>
+                          <HtmlElementValue title={t('resource.elementTextContent')} value={snapshotQuery.data.textContent ?? ''} />
+                          <HtmlElementValue title={t('resource.elementInnerHtml')} value={snapshotQuery.data.innerHtml ?? ''} />
+                          <HtmlElementValue title={t('resource.elementOuterHtml')} value={snapshotQuery.data.outerHtml ?? ''} />
+                        </>
+                      ) : (
+                        <p>{t('resource.elementNotFound')}</p>
+                      )
+                    )}
 
-                        <p className="break-all">
-                          XPath: {snapshotQuery.data.xpath}
-                        </p>
+                    <p>
+                      {t('resource.observedAt')}:{' '}
+                      {new Date(
+                        snapshotQuery.data.occuredAt,
+                      ).toLocaleString(dateLocale)}
+                    </p>
 
-                        <p>
-                          {t('home.selector')}:{' '}
-                          {t(selectorLabelKeys[snapshotQuery.data.selector])}
-                        </p>
-
-                        <div>
-                          <p className="mb-2 font-semibold">
-                            {t('resource.snapshotContent')}
-                          </p>
-
-                          <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-gray-50 p-3 text-xs dark:bg-gray-800">
-                            {snapshotQuery.data.content}
-                          </pre>
-                        </div>
-                      </>
+                    {snapshotQuery.data.$type === 'file' && snapshotQuery.data.presignedUrl && (
+                      <a href={snapshotQuery.data.presignedUrl} target="_blank" rel="noreferrer" className="inline-block text-blue-600 hover:underline dark:text-blue-400">
+                        {t('resource.openStoredFile')}
+                      </a>
                     )}
                   </div>
                 )}

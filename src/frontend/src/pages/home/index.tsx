@@ -14,15 +14,6 @@ import {
   getTrackedResources,
   type TrackedResourceDetails,
 } from '../../entities/user/tracked-resource/api'
-import type {
-  HtmlElementSelector,
-} from '../../entities/user/tracked-resource/api'
-
-const htmlElementSelectors = [
-  { value: 'innerHTML', labelKey: 'home.selectorInnerHTML' },
-  { value: 'outerHTML', labelKey: 'home.selectorOuterHTML' },
-  { value: 'textContent', labelKey: 'home.selectorTextContent' },
-] as const
 
 const schedules = [
   { value: 'day', labelKey: 'schedule.day', cron: '0 0 * * *' },
@@ -61,8 +52,7 @@ export default function HomePage() {
   const [resourceToDelete, setResourceToDelete] = useState<string | null>(null)
   const [templateId, setTemplateId] = useState('')
   const [url, setUrl] = useState('')
-  const [xpath, setXpath] = useState('')
-  const [selector, setSelector] = useState<HtmlElementSelector>('innerHTML')
+  const [xPath, setXPath] = useState('')
   const [schedule, setSchedule] = useState<Schedule>('day')
   const [saveToStorage, setSaveToStorage] = useState(false)
 
@@ -111,15 +101,20 @@ export default function HomePage() {
 
       toast.success(t('home.addSuccess'))
       setUrl('')
-      setXpath('')
-      setSelector('innerHTML')
+      setXPath('')
       setTemplateId('')
       setSchedule('day')
       setSaveToStorage(false)
       setIsFormOpen(false)
     },
-    onError: () => {
-      toast.error(t('home.addError'))
+    onError: (_error, request) => {
+      toast.error(
+        t(
+          request.$type === 'html_element'
+            ? 'home.addHtmlElementError'
+            : 'home.addError',
+        ),
+      )
     },
   })
 
@@ -162,8 +157,7 @@ export default function HomePage() {
         templateId: selectedTemplate.id,
         cronExpression: selectedSchedule.cron,
         pageUrl: url,
-        xpath,
-        selector,
+        xPath,
       })
     } else {
       toast.error(t('home.unsupportedTemplate'))
@@ -354,50 +348,29 @@ export default function HomePage() {
             </div>
 
             {selectedTemplate?.discriminator === 'html_element' && (
-              <>
-                <div>
-                  <label
-                    htmlFor="resource-xpath"
-                    className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >
-                    XPath
-                  </label>
+              <div>
+                <label
+                  htmlFor="resource-xpath"
+                  className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                >
+                  XPath
+                </label>
 
-                  <input
-                    id="resource-xpath"
-                    type="text"
-                    value={xpath}
-                    onChange={(event) => setXpath(event.target.value)}
-                    placeholder="//div[@id='price']"
-                    required
-                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-                  />
-                </div>
+                <input
+                  id="resource-xpath"
+                  type="text"
+                  value={xPath}
+                  onChange={(event) => setXPath(event.target.value)}
+                  placeholder="//div[@id='price']"
+                  maxLength={2048}
+                  required
+                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+                />
 
-                <div>
-                  <label
-                    htmlFor="resource-selector"
-                    className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >
-                    {t('home.selector')}
-                  </label>
-
-                  <select
-                    id="resource-selector"
-                    value={selector}
-                    onChange={(event) =>
-                      setSelector(event.target.value as HtmlElementSelector)
-                    }
-                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-                  >
-                    {htmlElementSelectors.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {t(item.labelKey)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </>
+                <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                  {t('home.xPathHint')}
+                </p>
+              </div>
             )}
 
             {selectedTemplate?.supportsStorage && (
@@ -635,6 +608,11 @@ export default function HomePage() {
                           {t('home.copyLink')}
                         </button>
                       </div>
+                      {resource.$type === 'html_element' && (
+                        <p className="mt-1 break-all text-xs text-gray-500 dark:text-gray-400">
+                          {resource.xPath}
+                        </p>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 border-t border-gray-200 py-3 text-sm dark:border-gray-800">
@@ -779,6 +757,11 @@ export default function HomePage() {
                               {t('home.copyLink')}
                             </button>
                           </div>
+                          {resource.$type === 'html_element' && (
+                            <p className="mt-1 break-all text-xs text-gray-500 dark:text-gray-400">
+                              {resource.xPath}
+                            </p>
+                          )}
                         </td>
 
                         <td className="px-5 py-4 text-gray-600 dark:text-gray-300">
