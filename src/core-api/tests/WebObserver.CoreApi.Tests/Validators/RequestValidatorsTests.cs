@@ -143,6 +143,47 @@ public class CreateTrackedResourceRequestValidatorTests
         var outcome = _validator.TestValidate(request);
         outcome.ShouldHaveValidationErrorFor("FileUrl");
     }
+
+    [Theory]
+    [InlineData("//h1")]
+    [InlineData("/html/body/div[2]/table/tbody/tr[1]/td")]
+    [InlineData("//*[@id=\"price\"]/span")]
+    public void ValidHtmlElementRequest_PassesValidation(string xpath)
+    {
+        var outcome = _validator.TestValidate(CreateHtmlElementRequest("https://example.com/", xpath));
+        outcome.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("//h1[")]
+    [InlineData("count(//h1)")]
+    public void InvalidXPath_FailsValidation(string? xpath)
+    {
+        var outcome = _validator.TestValidate(CreateHtmlElementRequest("https://example.com/", xpath!));
+        outcome.ShouldHaveValidationErrorFor("XPath");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("example.com")]
+    [InlineData("ftp://example.com/")]
+    public void InvalidPageUrl_FailsValidation(string? pageUrl)
+    {
+        var outcome = _validator.TestValidate(CreateHtmlElementRequest(pageUrl!, "//h1"));
+        outcome.ShouldHaveValidationErrorFor("PageUrl");
+    }
+
+    private static CreateHtmlElementTrackedResourceRequest CreateHtmlElementRequest(string pageUrl, string xpath) =>
+        new()
+        {
+            TemplateId = 3,
+            CronExpression = "0 */5 * * *",
+            PageUrl = pageUrl,
+            XPath = xpath,
+        };
 }
 
 public class UpdateTrackedResourceRequestValidatorTests

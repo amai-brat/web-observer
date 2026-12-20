@@ -37,6 +37,17 @@ public static class TrackedResourceMapper
                 SaveToStorage = null,
                 PlaylistUrl = playlist.PlaylistUrl,
             },
+            CreateHtmlElementTrackedResourceRequest element => new HtmlElementTrackedResource
+            {
+                UserId = currentUser.Id,
+                TemplateId = template.Id,
+                CronExpression = element.CronExpression,
+                // Первое наблюдение выполняется сразу, чтобы ошибка в XPath обнаружилась до срока по расписанию.
+                NextRunAt = DateTimeOffset.UtcNow,
+                SaveToStorage = null,
+                PageUrl = element.PageUrl,
+                XPath = element.XPath,
+            },
             _ => throw new NotSupportedException($"Тип запроса '{request.GetType().Name}' не поддерживается."),
         };
 }

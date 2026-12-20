@@ -9,6 +9,7 @@ namespace WebObserver.CoreApi.Feature.TrackedResources.Get;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(FileGetTrackedResourceResponse), "file")]
 [JsonDerivedType(typeof(YoutubePlaylistGetTrackedResourceResponse), "youtube_playlist")]
+[JsonDerivedType(typeof(HtmlElementGetTrackedResourceResponse), "html_element")]
 public abstract class GetTrackedResourceResponse
 {
     /// <summary>
@@ -87,6 +88,22 @@ public class YoutubePlaylistGetTrackedResourceResponse : GetTrackedResourceRespo
     /// Недоступные ролики плейлиста вместе с сохранённым и текущим вариантами.
     /// </summary>
     public required IReadOnlyList<PlaylistUnavailableVideoResponse> UnavailableVideos { get; init; }
+}
+
+/// <summary>
+/// Ответ с отслеживанием элемента HTML-страницы.
+/// </summary>
+public class HtmlElementGetTrackedResourceResponse : GetTrackedResourceResponse
+{
+    /// <summary>
+    /// URL страницы, на которой находится элемент.
+    /// </summary>
+    public required string PageUrl { get; init; }
+
+    /// <summary>
+    /// XPath-выражение, указывающее на элемент.
+    /// </summary>
+    public required string XPath { get; init; }
 }
 
 /// <summary>

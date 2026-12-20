@@ -111,6 +111,51 @@ public class TrackedResourcesEndpointsTests
     }
 
     [Fact]
+    public async Task CreateHtmlElement_ReturnsCreatedAndCanBeRead()
+    {
+        var client = await CreateAuthorizedClientAsync("create-html-element@example.com");
+        CreateTrackedResourceRequest request = new CreateHtmlElementTrackedResourceRequest
+        {
+            TemplateId = 3,
+            CronExpression = "0 0 1 * *",
+            PageUrl = "https://example.com/",
+            XPath = "//h1",
+        };
+
+        var response = await client.PostAsJsonAsync("api/v1/tracked-resources", request);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<CreateTrackedResourceResponse>();
+        Assert.NotNull(created);
+
+        var resource = await client.GetFromJsonAsync<HtmlElementGetTrackedResourceResponse>(
+            $"api/v1/tracked-resources/{created!.Id}");
+        Assert.NotNull(resource);
+        Assert.Equal(3, resource!.TemplateId);
+        Assert.Equal("https://example.com/", resource.PageUrl);
+        Assert.Equal("//h1", resource.XPath);
+        // Первое наблюдение не ждёт срока по расписанию.
+        Assert.True(resource.NextRunAt <= DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public async Task CreateHtmlElement_WithFileTemplate_ReturnsBadRequest()
+    {
+        var client = await CreateAuthorizedClientAsync("create-html-element-wrong-template@example.com");
+        CreateTrackedResourceRequest request = new CreateHtmlElementTrackedResourceRequest
+        {
+            TemplateId = 1,
+            CronExpression = "0 12 * * *",
+            PageUrl = "https://example.com/",
+            XPath = "//h1",
+        };
+
+        var response = await client.PostAsJsonAsync("api/v1/tracked-resources", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Create_TemplateNotFound_ReturnsNotFound()
     {
         var client = await CreateAuthorizedClientAsync("create-missing-template@example.com");

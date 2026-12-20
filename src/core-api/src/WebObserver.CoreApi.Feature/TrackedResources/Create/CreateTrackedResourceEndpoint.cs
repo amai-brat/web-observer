@@ -61,6 +61,7 @@ public class CreateTrackedResourceEndpoint : EndpointBase
         {
             CreateFileTrackedResourceRequest => "file",
             CreateYoutubePlaylistTrackedResourceRequest => "youtube_playlist",
+            CreateHtmlElementTrackedResourceRequest => "html_element",
             _ => null,
         };
 
