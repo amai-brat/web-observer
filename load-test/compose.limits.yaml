@@ -1,0 +1,26 @@
+# Optional sizing overlay for the load-test stack.
+#
+# Applied by scripts/common.sh only when LOADTEST_SIZED=on (run.sh --sized on).
+# Without it the stack is unconstrained and on a modern host nothing saturates,
+# so A/B differences are just noise. Limits are env-overridable so they can
+# mirror production sizing.
+#
+# k6, target and the stats sampler are intentionally left unconstrained so the
+# load generator is never the bottleneck being measured.
+
+services:
+  postgres0:
+    cpus: ${PG0_CPUS:-2}
+    mem_limit: ${PG0_MEM:-2g}
+  postgres1:
+    cpus: ${PG1_CPUS:-2}
+    mem_limit: ${PG1_MEM:-2g}
+  postgres2:
+    cpus: ${PG2_CPUS:-2}
+    mem_limit: ${PG2_MEM:-2g}
+  core-api:
+    cpus: ${API_CPUS:-2}
+    mem_limit: ${API_MEM:-1g}
+  collector:
+    cpus: ${COLLECTOR_CPUS:-1}
+    mem_limit: ${COLLECTOR_MEM:-512m}
