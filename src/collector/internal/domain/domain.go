@@ -11,6 +11,8 @@ type Resource struct {
 	Discriminator       string
 	FileURL             string
 	PlaylistURL         string
+	PageURL             string
+	XPath               string
 	CronExpression      string
 	SaveToStorage       *bool
 	SupportsStorage     bool
@@ -32,6 +34,7 @@ type PreviousObservation struct {
 	OccurredAt    time.Time
 	File          *FileSnapshotRecord
 	Playlist      *PlaylistSnapshotRecord
+	HTMLElement   *HTMLElementSnapshotRecord
 }
 
 // FileSnapshotRecord is the persisted metadata of one file snapshot.
@@ -40,6 +43,19 @@ type FileSnapshotRecord struct {
 	Sha256Sum string
 	Length    int64
 	ObjectKey *string
+}
+
+// HTMLElementSnapshotRecord is the persisted state of one HTML element snapshot.
+// Content is nil when the element was not found on the page.
+type HTMLElementSnapshotRecord struct {
+	Content *HTMLElementContent
+}
+
+// HTMLElementContent is the saved content of an HTML element.
+type HTMLElementContent struct {
+	InnerHTML   string `json:"innerHtml"`
+	OuterHTML   string `json:"outerHtml"`
+	TextContent string `json:"textContent"`
 }
 
 // PlaylistSnapshotRecord is the persisted state of one playlist snapshot.
@@ -92,6 +108,7 @@ type ObservationToSave struct {
 	DiffSummary     any
 	FileSnapshot    *FileSnapshotRecord
 	Playlist        *PlaylistObservation
+	HTMLElement     *HTMLElementSnapshotRecord
 	Diff            *DiffRecord
 	Changed         bool
 	StoredNewObject bool
@@ -155,4 +172,26 @@ type PlaylistDiffPayload struct {
 	Removed     []VideoStateRecord          `json:"removed"`
 	Changed     []PlaylistChangedVideo      `json:"changed"`
 	Unavailable []PlaylistUnavailableChange `json:"unavailable"`
+}
+
+// HTMLElementSnapshotSummary is the jsonb snapshot summary understood by core-api.
+type HTMLElementSnapshotSummary struct {
+	Type        string  `json:"$type"`
+	Found       bool    `json:"found"`
+	TextPreview *string `json:"textPreview"`
+}
+
+// HTMLElementDiffSummary is the jsonb diff summary understood by core-api.
+type HTMLElementDiffSummary struct {
+	Type         string `json:"$type"`
+	TextChanged  bool   `json:"textChanged"`
+	FoundChanged bool   `json:"foundChanged"`
+}
+
+// HTMLElementDiffPayload is the jsonb diff payload understood by core-api.
+type HTMLElementDiffPayload struct {
+	Type        string              `json:"$type"`
+	TextChanged bool                `json:"textChanged"`
+	Previous    *HTMLElementContent `json:"previous"`
+	Current     *HTMLElementContent `json:"current"`
 }

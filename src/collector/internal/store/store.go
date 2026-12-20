@@ -67,6 +67,8 @@ SELECT tr.id::text,
        tr.discriminator,
        tr.file_url,
        tr.playlist_url,
+       tr.page_url,
+       tr.xpath,
        tr.next_run_at,
        tr.consecutive_failures
 FROM tracked_resources tr
@@ -104,6 +106,8 @@ func (s *Store) Claim(ctx context.Context, instanceID string, limit int, lease t
 			resource    domain.Resource
 			fileURL     *string
 			playlistURL *string
+			pageURL     *string
+			xpath       *string
 			save        *bool
 			nextRunAt   *time.Time
 		)
@@ -117,6 +121,8 @@ func (s *Store) Claim(ctx context.Context, instanceID string, limit int, lease t
 			&resource.Discriminator,
 			&fileURL,
 			&playlistURL,
+			&pageURL,
+			&xpath,
 			&nextRunAt,
 			&resource.ConsecutiveFailures,
 		); err != nil {
@@ -128,6 +134,12 @@ func (s *Store) Claim(ctx context.Context, instanceID string, limit int, lease t
 		}
 		if playlistURL != nil {
 			resource.PlaylistURL = *playlistURL
+		}
+		if pageURL != nil {
+			resource.PageURL = *pageURL
+		}
+		if xpath != nil {
+			resource.XPath = *xpath
 		}
 		resource.SaveToStorage = save
 		resource.NextRunAt = nextRunAt
@@ -165,10 +177,14 @@ WHERE id = ANY($3::uuid[])`, instanceID, lease.Seconds(), ids); err != nil {
 
 // PreviousObservation returns the latest observation state needed by the resource observer.
 func (s *Store) PreviousObservation(ctx context.Context, resource domain.Resource) (*domain.PreviousObservation, error) {
-	if resource.Discriminator == "youtube_playlist" {
+	switch resource.Discriminator {
+	case "youtube_playlist":
 		return s.previousPlaylistObservation(ctx, resource.ID)
+	case "html_element":
+		return s.previousHTMLElementObservation(ctx, resource.ID)
+	default:
+		return s.previousFileObservation(ctx, resource.ID)
 	}
-	return s.previousFileObservation(ctx, resource.ID)
 }
 
 func (s *Store) previousFileObservation(ctx context.Context, resourceID string) (*domain.PreviousObservation, error) {
@@ -262,6 +278,45 @@ ORDER BY psv.position`, snapshot.ObservationID)
 		OccurredAt:    snapshot.OccurredAt,
 		Playlist:      &snapshot,
 	}, nil
+}
+
+func (s *Store) previousHTMLElementObservation(ctx context.Context, resourceID string) (*domain.PreviousObservation, error) {
+	var (
+		prev        domain.PreviousObservation
+		innerHTML   *string
+		outerHTML   *string
+		textContent *string
+	)
+
+	err := s.pool.QueryRow(ctx, `
+SELECT o.id::text, o.occured_at, hs.inner_html, hs.outer_html, hs.text_content
+FROM observations o
+JOIN html_element_snapshots hs ON hs.observation_id = o.id
+WHERE o.tracked_resource_id = $1::uuid
+ORDER BY o.occured_at DESC, o.id DESC
+LIMIT 1`, resourceID).Scan(
+		&prev.ObservationID,
+		&prev.OccurredAt,
+		&innerHTML,
+		&outerHTML,
+		&textContent,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	prev.HTMLElement = &domain.HTMLElementSnapshotRecord{}
+	if innerHTML != nil && outerHTML != nil && textContent != nil {
+		prev.HTMLElement.Content = &domain.HTMLElementContent{
+			InnerHTML:   *innerHTML,
+			OuterHTML:   *outerHTML,
+			TextContent: *textContent,
+		}
+	}
+	return &prev, nil
 }
 
 // LatestSavedVideoStates returns the latest available (not private) state of every
@@ -407,6 +462,23 @@ VALUES ($1::uuid, $2, $3, $4, $5)`,
 
 	if observation.Playlist != nil {
 		if err := persistPlaylistObservation(ctx, tx, resource.ID, observation.ID, observation.Playlist); err != nil {
+			return err
+		}
+	}
+
+	if observation.HTMLElement != nil {
+		var innerHTML, outerHTML, textContent *string
+		if content := observation.HTMLElement.Content; content != nil {
+			innerHTML, outerHTML, textContent = &content.InnerHTML, &content.OuterHTML, &content.TextContent
+		}
+		if _, err := tx.Exec(ctx, `
+INSERT INTO html_element_snapshots (observation_id, inner_html, outer_html, text_content)
+VALUES ($1::uuid, $2, $3, $4)`,
+			observation.ID,
+			innerHTML,
+			outerHTML,
+			textContent,
+		); err != nil {
 			return err
 		}
 	}
