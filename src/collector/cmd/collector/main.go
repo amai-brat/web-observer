@@ -14,6 +14,7 @@ import (
 
 	"webobserver/collector/internal/config"
 	"webobserver/collector/internal/fetch"
+	"webobserver/collector/internal/notifications"
 	"webobserver/collector/internal/observer"
 	"webobserver/collector/internal/observer/file"
 	"webobserver/collector/internal/observer/htmlelement"
@@ -22,6 +23,7 @@ import (
 	"webobserver/collector/internal/ratelimit"
 	"webobserver/collector/internal/storage"
 	"webobserver/collector/internal/store"
+	"webobserver/collector/internal/trigger"
 )
 
 func main() {
@@ -83,7 +85,18 @@ func run() error {
 	}
 
 	limiter := ratelimit.New(cfg.PerHostRPS, cfg.PerHostBurst, cfg.PerHostConcurrency, cfg.MaxLimiterDelay)
+	triggers := trigger.RegisterDefault(log)
+	publisher := notifications.NewPublisher(cfg.Notifications, log)
+	if publisher != nil {
+		defer func() {
+			if err := publisher.Close(); err != nil {
+				log.Warn("close notification publisher", "error", err)
+			}
+		}()
+	} else {
+		log.Info("email notifications are disabled")
+	}
 
-	runner := pipeline.New(cfg, st, registry, limiter, objectStorage, log)
+	runner := pipeline.New(cfg, st, registry, triggers, publisher, limiter, objectStorage, log)
 	return runner.Run(ctx)
 }

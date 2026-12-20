@@ -47,6 +47,8 @@ public class GetTemplatesEndpoint : EndpointBase
                 Description = t.Description,
                 SupportsStorage = t.SupportsStorage,
                 Discriminator = t.Discriminator,
+                Trigger = t.Trigger,
+                TriggerDescription = t.TriggerDescription,
             })
             .ToList();
 

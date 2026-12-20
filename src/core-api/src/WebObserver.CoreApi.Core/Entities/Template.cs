@@ -29,4 +29,14 @@ public class Template
     /// Дискриминатор типа отслеживаемого ресурса, создаваемого по шаблону.
     /// </summary>
     public required string Discriminator { get; set; }
+
+    /// <summary>
+    /// Код триггера шаблона, при срабатывании которого пользователь получает email.
+    /// </summary>
+    public required string Trigger { get; set; }
+
+    /// <summary>
+    /// Человекочитаемое описание триггера шаблона.
+    /// </summary>
+    public required string TriggerDescription { get; set; }
 }

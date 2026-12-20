@@ -14,6 +14,8 @@
   Подробнее — в [`src/collector/README.md`](src/collector/README.md).
 - **PostgreSQL** — общая база для `core-api` и `collector`.
 - **RustFS (S3)** — хранилище содержимого снапшотов.
+- **RabbitMQ** — очередь событий уведомлений от `collector` к `core-api`.
+- **Mailpit** — локальный SMTP-сервер и веб-интерфейс для проверки писем.
 
 ## Запуск
 
@@ -35,7 +37,31 @@ Caddy слушает `80`/`443` и является единственной п�
 - `https://localhost/api/*` — `core-api`;
 - `https://localhost/{bucket}/*` — S3 API RustFS (path-style, по умолчанию
   `/web-observer/*`);
-- консоль RustFS — `http://localhost:9001`.
+- консоль RustFS — `http://localhost:9001`;
+- RabbitMQ AMQP — `localhost:5672`, management UI — `http://localhost:15672`;
+- Mailpit SMTP — `localhost:1025`, веб-интерфейс — `http://localhost:8025`.
+
+## Уведомления по email
+
+У каждого шаблона есть триггер, при срабатывании которого пользователь получает
+письмо:
+
+- `file` (`file_sha256_changed`) — изменился SHA-256 файла;
+- `youtube_playlist` (`youtube_video_unavailable`) — ролик плейлиста стал
+  недоступен;
+- `html_element` (`html_element_value_changed`) — изменилось значение элемента
+  (текст; появление/исчезновение элемента также считается изменением).
+
+`collector` проверяет триггер после успешного сохранения наблюдения и публикует
+событие в durable-очередь RabbitMQ `web-observer.notifications.email` (exchange
+`web-observer.notifications`, routing key `email`). `core-api` читает очередь,
+формирует письмо и отправляет его через SMTP. В локальном compose письма
+попадают в Mailpit. Коды и описания триггеров хранятся в таблице `templates` и
+доступны в `GET /api/v1/templates`.
+
+Для файлов недостаточно изменившегося ETag или размера: письмо отправляется
+только при изменении `sha256Sum`. Для HTML-элемента изменение только разметки
+без изменения текста письмо не вызывает.
 
 Для локального имени `localhost` Caddy использует свой внутренний CA, поэтому
 сертификат нужно один раз принять в браузере. Для реального домена задайте

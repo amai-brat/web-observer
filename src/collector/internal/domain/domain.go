@@ -7,7 +7,11 @@ import "time"
 type Resource struct {
 	ID                  string
 	UserID              string
+	UserEmail           string
 	TemplateID          int32
+	TemplateName        string
+	Trigger             string
+	TriggerDescription  string
 	Discriminator       string
 	FileURL             string
 	PlaylistURL         string
@@ -18,6 +22,20 @@ type Resource struct {
 	SupportsStorage     bool
 	NextRunAt           *time.Time
 	ConsecutiveFailures int
+}
+
+// TargetURL returns the URL of the observed resource depending on its template.
+func (r Resource) TargetURL() string {
+	switch r.Discriminator {
+	case "file":
+		return r.FileURL
+	case "youtube_playlist":
+		return r.PlaylistURL
+	case "html_element":
+		return r.PageURL
+	default:
+		return ""
+	}
 }
 
 // ShouldSaveToStorage resolves the nullable resource flag against the template default.

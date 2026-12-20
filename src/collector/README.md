@@ -100,7 +100,30 @@ aws --region us-east-1 --endpoint-url http://localhost:9000 s3 mb s3://web-obser
 | `COLLECTOR_MAX_LIMITER_DELAY` | `2s` | Максимальное ожидание лимитера до requeue |
 | `COLLECTOR_ALLOW_PRIVATE_ADDRESSES` | `false` | Отключает SSRF-защиту для приватных/loopback адресов. **Только для локальных нагрузочных тестов** (`load-test/`), не включать в production |
 | `COLLECTOR_YOUTUBE_API_KEY` | — | API-ключ YouTube Data API v3 (также читается `YOUTUBE_API_KEY`) |
+| `COLLECTOR_NOTIFICATIONS_ENABLED` | `true` | Публиковать события уведомлений в RabbitMQ |
+| `COLLECTOR_RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` | AMQP URL RabbitMQ |
+| `COLLECTOR_RABBITMQ_EXCHANGE` | `web-observer.notifications` | Exchange уведомлений |
+| `COLLECTOR_RABBITMQ_QUEUE` | `web-observer.notifications.email` | Очередь уведомлений |
+| `COLLECTOR_RABBITMQ_ROUTING_KEY` | `email` | Ключ маршрутизации уведомлений |
 | `S3_ENDPOINT`, `S3_ACCESS_KEY`, ... | — | Параметры S3/RustFS |
+
+## Триггеры уведомлений
+
+После успешного сохранения наблюдения коллектор выбирает стратегию по
+`templates.trigger` и публикует событие в RabbitMQ, если триггер сработал:
+
+- `file_sha256_changed` — SHA-256 текущего файла отличается от предыдущего
+  снапшота (первое наблюдение и ответ `304 Not Modified` не считаются
+  изменением);
+- `youtube_video_unavailable` — в диффе плейлиста есть ролики, ставшие
+  недоступными (`unavailable`), то есть ролик был доступен в прошлом снапшоте
+  и стал `private`/`privacyStatusUnspecified`;
+- `html_element_value_changed` — в диффе элемента изменился `textContent` с
+  учётом нормализации пробелов (включая появление или исчезновение элемента).
+  Изменение только атрибутов/разметки без изменения текста триггер не вызывает.
+
+Событие содержит данные получателя, шаблона, ресурса и подробности изменения.
+`core-api` читает очередь и отправляет письмо по SMTP.
 
 ## Плейлисты YouTube
 

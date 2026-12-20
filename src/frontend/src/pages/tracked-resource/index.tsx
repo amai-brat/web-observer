@@ -286,6 +286,11 @@ export default function TrackedResourcePage() {
             <p className="mt-1 font-medium text-gray-900 dark:text-white">
               {template?.name ?? resource.templateId}
             </p>
+            {template?.triggerDescription && (
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                {t('resource.trigger')}: {template.triggerDescription}
+              </p>
+            )}
           </div>
 
           {resource.$type === 'html_element' && (

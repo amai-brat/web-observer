@@ -33,6 +33,14 @@ internal class TemplateConfiguration : IEntityTypeConfiguration<Template>
             .HasColumnName("discriminator")
             .HasMaxLength(64);
 
+        builder.Property(x => x.Trigger)
+            .HasColumnName("trigger")
+            .HasMaxLength(64);
+
+        builder.Property(x => x.TriggerDescription)
+            .HasColumnName("trigger_description")
+            .HasMaxLength(512);
+
         builder.HasData(
             new Template
             {
@@ -41,6 +49,8 @@ internal class TemplateConfiguration : IEntityTypeConfiguration<Template>
                 Description = "Отслеживание файла по URL: фиксирует изменения содержимого, размера и etag.",
                 SupportsStorage = true,
                 Discriminator = "file",
+                Trigger = "file_sha256_changed",
+                TriggerDescription = "Изменился SHA-256 файла",
             },
             new Template
             {
@@ -49,6 +59,8 @@ internal class TemplateConfiguration : IEntityTypeConfiguration<Template>
                 Description = "Отслеживание плейлиста YouTube: добавленные, удалённые, изменённые и ставшие недоступными ролики.",
                 SupportsStorage = false,
                 Discriminator = "youtube_playlist",
+                Trigger = "youtube_video_unavailable",
+                TriggerDescription = "Ролик плейлиста стал недоступен",
             },
             new Template
             {
@@ -57,6 +69,8 @@ internal class TemplateConfiguration : IEntityTypeConfiguration<Template>
                 Description = "Отслеживание элемента HTML-страницы по XPath: фиксирует изменения разметки и текста. Страница загружается без выполнения JavaScript.",
                 SupportsStorage = false,
                 Discriminator = "html_element",
+                Trigger = "html_element_value_changed",
+                TriggerDescription = "Изменилось значение элемента HTML",
             });
     }
 }

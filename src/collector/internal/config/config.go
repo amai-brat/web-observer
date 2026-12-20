@@ -22,6 +22,15 @@ type S3Config struct {
 	ForcePathStyle bool
 }
 
+// RabbitMQConfig contains the notification queue settings.
+type RabbitMQConfig struct {
+	Enabled    bool
+	URL        string
+	Exchange   string
+	Queue      string
+	RoutingKey string
+}
+
 // Config contains all runtime settings of the collector.
 type Config struct {
 	DatabaseURL  string
@@ -53,8 +62,9 @@ type Config struct {
 
 	YouTubeAPIKey string
 
-	S3       S3Config
-	LogLevel slog.Level
+	Notifications RabbitMQConfig
+	S3            S3Config
+	LogLevel      slog.Level
 }
 
 // Load reads configuration from the environment, applying safe defaults.
@@ -91,6 +101,14 @@ func Load() (Config, error) {
 
 		YouTubeAPIKey: envString("COLLECTOR_YOUTUBE_API_KEY", envString("YOUTUBE_API_KEY", "")),
 
+		Notifications: RabbitMQConfig{
+			Enabled:    envBool("COLLECTOR_NOTIFICATIONS_ENABLED", true),
+			URL:        envString("COLLECTOR_RABBITMQ_URL", "amqp://webobserver:webobserver@localhost:5672/"),
+			Exchange:   envString("COLLECTOR_RABBITMQ_EXCHANGE", "web-observer.notifications"),
+			Queue:      envString("COLLECTOR_RABBITMQ_QUEUE", "web-observer.notifications.email"),
+			RoutingKey: envString("COLLECTOR_RABBITMQ_ROUTING_KEY", "email"),
+		},
+
 		S3: S3Config{
 			Endpoint:       envString("S3_ENDPOINT", "http://localhost:9000"),
 			Region:         envString("S3_REGION", "us-east-1"),
@@ -124,6 +142,16 @@ func Load() (Config, error) {
 	}
 	if cfg.MaxBodyBytes < 1 {
 		return Config{}, fmt.Errorf("COLLECTOR_MAX_BODY_BYTES must be positive")
+	}
+	if cfg.Notifications.Enabled {
+		if strings.TrimSpace(cfg.Notifications.URL) == "" {
+			return Config{}, fmt.Errorf("COLLECTOR_RABBITMQ_URL must not be empty")
+		}
+		if strings.TrimSpace(cfg.Notifications.Exchange) == "" ||
+			strings.TrimSpace(cfg.Notifications.Queue) == "" ||
+			strings.TrimSpace(cfg.Notifications.RoutingKey) == "" {
+			return Config{}, fmt.Errorf("COLLECTOR_RABBITMQ_EXCHANGE, COLLECTOR_RABBITMQ_QUEUE and COLLECTOR_RABBITMQ_ROUTING_KEY must not be empty")
+		}
 	}
 
 	return cfg, nil

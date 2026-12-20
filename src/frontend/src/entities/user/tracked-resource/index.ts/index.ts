@@ -7,6 +7,8 @@ export interface Template {
   description: string
   supportsStorage: boolean
   discriminator: string
+  trigger: string
+  triggerDescription: string
 }
 
 export interface TemplatesResponse {

@@ -29,6 +29,16 @@ public record TemplateDto
     /// Дискриминатор типа отслеживаемого ресурса, создаваемого по шаблону.
     /// </summary>
     public required string Discriminator { get; init; }
+
+    /// <summary>
+    /// Код триггера шаблона.
+    /// </summary>
+    public required string Trigger { get; init; }
+
+    /// <summary>
+    /// Человекочитаемое описание триггера шаблона.
+    /// </summary>
+    public required string TriggerDescription { get; init; }
 }
 
 /// <summary>

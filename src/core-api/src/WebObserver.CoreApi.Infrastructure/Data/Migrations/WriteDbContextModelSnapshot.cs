@@ -17,7 +17,7 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219125232_AddHtmlElementTemplate";
+    public override string LastMigrationId => "20261220183308_AddTemplateTriggers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -246,6 +246,18 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("supports_storage");
 
+                b.Property<string>("Trigger")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("trigger");
+
+                b.Property<string>("TriggerDescription")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("trigger_description");
+
                 b.HasKey("Id")
                     .HasName("pk_templates");
 
@@ -258,7 +270,9 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                         Description = "Отслеживание файла по URL: фиксирует изменения содержимого, размера и etag.",
                         Discriminator = "file",
                         Name = "Файл в интернете",
-                        SupportsStorage = true
+                        SupportsStorage = true,
+                        Trigger = "file_sha256_changed",
+                        TriggerDescription = "Изменился SHA-256 файла"
                     },
                     new
                     {
@@ -266,7 +280,9 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                         Description = "Отслеживание плейлиста YouTube: добавленные, удалённые, изменённые и ставшие недоступными ролики.",
                         Discriminator = "youtube_playlist",
                         Name = "Плейлист YouTube",
-                        SupportsStorage = false
+                        SupportsStorage = false,
+                        Trigger = "youtube_video_unavailable",
+                        TriggerDescription = "Ролик плейлиста стал недоступен"
                     },
                     new
                     {
@@ -274,7 +290,9 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                         Description = "Отслеживание элемента HTML-страницы по XPath: фиксирует изменения разметки и текста. Страница загружается без выполнения JavaScript.",
                         Discriminator = "html_element",
                         Name = "Элемент HTML",
-                        SupportsStorage = false
+                        SupportsStorage = false,
+                        Trigger = "html_element_value_changed",
+                        TriggerDescription = "Изменилось значение элемента HTML"
                     });
             });
 
