@@ -33,7 +33,14 @@ function formatDate(value: string | null, fallback: string) {
 }
 
 function getResourceUrl(resource: TrackedResourceDetails) {
-  return resource.$type === 'file' ? resource.fileUrl : resource.playlistUrl
+  switch (resource.$type) {
+    case 'file':
+      return resource.fileUrl
+    case 'youtube_playlist':
+      return resource.playlistUrl
+    case 'html_element':
+      return resource.pageUrl
+  }
 }
 
 export default function HomePage() {
@@ -45,6 +52,7 @@ export default function HomePage() {
   const [resourceToDelete, setResourceToDelete] = useState<string | null>(null)
   const [templateId, setTemplateId] = useState('')
   const [url, setUrl] = useState('')
+  const [xPath, setXPath] = useState('')
   const [schedule, setSchedule] = useState<Schedule>('day')
   const [saveToStorage, setSaveToStorage] = useState(false)
 
@@ -76,10 +84,13 @@ export default function HomePage() {
   const templates = templatesQuery.data?.templates ?? []
   const resources = resourcesQuery.data?.items ?? []
 
+  const selectedTemplate = templates.find(
+    (item) => String(item.id) === templateId,
+  )
+
   const selectedSchedule = schedules.find(
     (item) => item.value === schedule,
   )
-  const selectedTemplate = templates.find((item) => String(item.id) === templateId)
 
   const createMutation = useMutation({
     mutationFn: createTrackedResource,
@@ -90,13 +101,20 @@ export default function HomePage() {
 
       toast.success(t('home.addSuccess'))
       setUrl('')
+      setXPath('')
       setTemplateId('')
       setSchedule('day')
       setSaveToStorage(false)
       setIsFormOpen(false)
     },
-    onError: () => {
-      toast.error(t('home.addError'))
+    onError: (_error, request) => {
+      toast.error(
+        t(
+          request.$type === 'html_element'
+            ? 'home.addHtmlElementError'
+            : 'home.addError',
+        ),
+      )
     },
   })
 
@@ -133,10 +151,19 @@ export default function HomePage() {
       createMutation.mutate({ $type: 'file', ...common, fileUrl: url })
     } else if (selectedTemplate.discriminator === 'youtube_playlist') {
       createMutation.mutate({ $type: 'youtube_playlist', ...common, playlistUrl: url })
+    } else if (selectedTemplate.discriminator === 'html_element') {
+      createMutation.mutate({
+        $type: 'html_element',
+        templateId: selectedTemplate.id,
+        cronExpression: selectedSchedule.cron,
+        pageUrl: url,
+        xPath,
+      })
     } else {
       toast.error(t('home.unsupportedTemplate'))
     }
   }
+
   const handleDeleteResource = (id: string) => {
     setResourceToDelete(id)
   }
@@ -282,7 +309,7 @@ export default function HomePage() {
                 className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               >
                 {templates
-                  .filter((item) => ['file', 'youtube_playlist'].includes(item.discriminator))
+                  .filter((item) => ['file', 'youtube_playlist', 'html_element'].includes(item.discriminator))
                   .map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
@@ -298,7 +325,9 @@ export default function HomePage() {
               >
                 {selectedTemplate?.discriminator === 'youtube_playlist'
                   ? t('home.playlistUrl')
-                  : 'URL'}
+                  : selectedTemplate?.discriminator === 'html_element'
+                    ? t('home.pageUrl')
+                    : 'URL'}
               </label>
 
               <input
@@ -306,13 +335,43 @@ export default function HomePage() {
                 type="url"
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
-                placeholder={selectedTemplate?.discriminator === 'youtube_playlist'
-                  ? 'https://www.youtube.com/playlist?list=...'
-                  : 'https://example.com/file.pdf'}
+                placeholder={
+                  selectedTemplate?.discriminator === 'youtube_playlist'
+                    ? 'https://www.youtube.com/playlist?list=...'
+                    : selectedTemplate?.discriminator === 'html_element'
+                      ? 'https://example.com/page'
+                      : 'https://example.com/file.pdf'
+                }
                 required
                 className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               />
             </div>
+
+            {selectedTemplate?.discriminator === 'html_element' && (
+              <div>
+                <label
+                  htmlFor="resource-xpath"
+                  className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                >
+                  XPath
+                </label>
+
+                <input
+                  id="resource-xpath"
+                  type="text"
+                  value={xPath}
+                  onChange={(event) => setXPath(event.target.value)}
+                  placeholder="//div[@id='price']"
+                  maxLength={2048}
+                  required
+                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+                />
+
+                <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                  {t('home.xPathHint')}
+                </p>
+              </div>
+            )}
 
             {selectedTemplate?.supportsStorage && (
               <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -535,7 +594,7 @@ export default function HomePage() {
                           </a>
                         ) : (
                           <Link to={`/tracked-resource/${resource.id}`} onClick={(event) => event.stopPropagation()} className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400">
-                            {resource.fileUrl}
+                            {getResourceUrl(resource)}
                           </Link>
                         )}
                         <button
@@ -549,6 +608,11 @@ export default function HomePage() {
                           {t('home.copyLink')}
                         </button>
                       </div>
+                      {resource.$type === 'html_element' && (
+                        <p className="mt-1 break-all text-xs text-gray-500 dark:text-gray-400">
+                          {resource.xPath}
+                        </p>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 border-t border-gray-200 py-3 text-sm dark:border-gray-800">
@@ -673,15 +737,15 @@ export default function HomePage() {
 
                         <td className="px-5 py-4">
                           <div className="flex min-w-0 items-start gap-2">
-                              {resource.$type === 'youtube_playlist' ? (
-                                <a href={resource.playlistUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400">
-                                  {resource.playlistName ?? resource.playlistUrl}
-                                </a>
-                              ) : (
-                                <Link to={`/tracked-resource/${resource.id}`} onClick={(event) => event.stopPropagation()} className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400">
-                                  {resource.fileUrl}
-                                </Link>
-                              )}
+                            {resource.$type === 'youtube_playlist' ? (
+                              <a href={resource.playlistUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400">
+                                {resource.playlistName ?? resource.playlistUrl}
+                              </a>
+                            ) : (
+                              <Link to={`/tracked-resource/${resource.id}`} onClick={(event) => event.stopPropagation()} className="min-w-0 flex-1 break-all font-medium text-blue-600 hover:underline dark:text-blue-400">
+                                {getResourceUrl(resource)}
+                              </Link>
+                            )}
                             <button
                               type="button"
                               onClick={(event) => {
@@ -693,6 +757,11 @@ export default function HomePage() {
                               {t('home.copyLink')}
                             </button>
                           </div>
+                          {resource.$type === 'html_element' && (
+                            <p className="mt-1 break-all text-xs text-gray-500 dark:text-gray-400">
+                              {resource.xPath}
+                            </p>
+                          )}
                         </td>
 
                         <td className="px-5 py-4 text-gray-600 dark:text-gray-300">

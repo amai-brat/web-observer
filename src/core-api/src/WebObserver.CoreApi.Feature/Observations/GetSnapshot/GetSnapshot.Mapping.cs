@@ -57,6 +57,16 @@ public static class SnapshotMapper
                             ?? throw new InvalidOperationException("Состояние ролика снапшота не загружено."))
                         .ToList(),
                 };
+            case HtmlElementSnapshot elementSnapshot:
+                return new HtmlElementGetSnapshotResponse
+                {
+                    ObservationId = elementSnapshot.ObservationId,
+                    OccuredAt = elementSnapshot.Observation!.OccuredAt,
+                    Found = elementSnapshot.OuterHtml is not null,
+                    InnerHtml = elementSnapshot.InnerHtml,
+                    OuterHtml = elementSnapshot.OuterHtml,
+                    TextContent = elementSnapshot.TextContent,
+                };
             default:
                 throw new NotSupportedException($"Тип снапшота '{snapshot.GetType().Name}' не поддерживается.");
         }

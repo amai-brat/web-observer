@@ -36,7 +36,7 @@ cron-расписанию, фиксирует изменения и сохран
   требует слишком долго ждать, воркер **не блокируется**, а возвращает задачу
   в БД с новым `next_run_at` (сдвигом) — другие домены продолжают
   обрабатываться (нет head-of-line blocking).
-- **Реестр шаблонов.** Каждый шаблон (`file`, `youtube_playlist`, `xpath`)
+- **Реестр шаблонов.** Каждый шаблон (`file`, `youtube_playlist`, `html_element`)
   реализует интерфейс `observer.Observer` и регистрируется по дискриминатору.
 - **Потоковая обработка файлов.** Тело ответа читается через
   `io.TeeReader`+`io.LimitReader` (хэш SHA-256 и длина считаются на лету,
@@ -93,6 +93,7 @@ aws --region us-east-1 --endpoint-url http://localhost:9000 s3 mb s3://web-obser
 | `COLLECTOR_SAVE_TIMEOUT` | `30s` | Таймаут на сохранение результата |
 | `COLLECTOR_SHUTDOWN_TIMEOUT` | `30s` | Таймаут на graceful shutdown |
 | `COLLECTOR_MAX_BODY_BYTES` | `512MiB` | Лимит размера тела |
+| `COLLECTOR_MAX_HTML_BYTES` | `10MiB` | Лимит размера страницы для `html_element` |
 | `COLLECTOR_PER_HOST_RPS` | `1` | Запросов/сек на хост |
 | `COLLECTOR_PER_HOST_BURST` | `2` | Бурст на хост |
 | `COLLECTOR_PER_HOST_CONCURRENCY` | `2` | Параллельных запросов на хост |
@@ -112,6 +113,20 @@ aws --region us-east-1 --endpoint-url http://localhost:9000 s3 mb s3://web-obser
 
 Недоступными считаются статусы `private` и `privacyStatusUnspecified`.
 Шаблон не поддерживает сохранение содержимого в S3.
+
+## Элементы HTML
+
+Шаблон `html_element` загружает страницу, находит элемент по XPath и сохраняет
+его `innerHTML`, `outerHTML` и `textContent` в PostgreSQL.
+
+- JavaScript не выполняется: элементы, которые страница создаёт скриптами,
+  найдены не будут.
+- Если выражению соответствует несколько элементов, берётся первый.
+- Если элемент не найден, наблюдение всё равно сохраняется (`found = false`).
+  Ответы с кодом ошибки считаются неудачным наблюдением, как и для файлов.
+- Изменением считается любое отличие `outerHTML`. Признак `textChanged`
+  показывает, изменился ли текст без учёта пробельных символов.
+- `outerHTML` элемента не может быть больше 1 МиБ.
 
 ## Тесты
 

@@ -268,6 +268,9 @@ func (r *Runner) process(parent context.Context, resource domain.Resource) {
 			"unavailable", len(result.Playlist.Unavailable),
 		)
 	}
+	if result.HTMLElement != nil {
+		attrs = append(attrs, "found", result.HTMLElement.Content != nil)
+	}
 	log.Info("observation stored", attrs...)
 }
 

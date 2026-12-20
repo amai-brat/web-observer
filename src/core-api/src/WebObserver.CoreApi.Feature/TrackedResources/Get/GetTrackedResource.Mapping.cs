@@ -52,6 +52,20 @@ public static class TrackedResourceMapper
                     })
                     .ToList(),
             },
+            HtmlElementTrackedResource element => new HtmlElementGetTrackedResourceResponse
+            {
+                Id = element.Id,
+                TemplateId = element.TemplateId,
+                CronExpression = element.CronExpression,
+                StartedAt = element.StartedAt,
+                EndedAt = element.EndedAt,
+                LastChangeAt = element.LastChangeAt,
+                LastObservationAt = element.LastObservationAt,
+                NextRunAt = element.NextRunAt,
+                SaveToStorage = element.SaveToStorage,
+                PageUrl = element.PageUrl,
+                XPath = element.XPath,
+            },
             _ => throw new NotSupportedException($"Тип ресурса '{resource.GetType().Name}' не поддерживается."),
         };
 }

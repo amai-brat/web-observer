@@ -58,6 +58,11 @@ public abstract class DbContextBase(DbContextOptions options) : DbContext(option
     /// </summary>
     public DbSet<PlaylistUnavailableVideo> PlaylistUnavailableVideos => Set<PlaylistUnavailableVideo>();
 
+    /// <summary>
+    /// Снимки элементов HTML-страниц.
+    /// </summary>
+    public DbSet<HtmlElementSnapshot> HtmlElementSnapshots => Set<HtmlElementSnapshot>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

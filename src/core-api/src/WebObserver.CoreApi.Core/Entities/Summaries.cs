@@ -8,6 +8,7 @@ namespace WebObserver.CoreApi.Core.Entities;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(FileSnapshotSummary), "file")]
 [JsonDerivedType(typeof(PlaylistSnapshotSummary), "youtube_playlist")]
+[JsonDerivedType(typeof(HtmlElementSnapshotSummary), "html_element")]
 public abstract class SnapshotSummary
 {
 }
@@ -45,11 +46,28 @@ public class PlaylistSnapshotSummary : SnapshotSummary
 }
 
 /// <summary>
+/// Сводка снапшота элемента HTML-страницы.
+/// </summary>
+public class HtmlElementSnapshotSummary : SnapshotSummary
+{
+    /// <summary>
+    /// Найден ли элемент на странице.
+    /// </summary>
+    public required bool Found { get; set; }
+
+    /// <summary>
+    /// Начало текстового содержимого элемента. Null, если элемент не найден.
+    /// </summary>
+    public string? TextPreview { get; set; }
+}
+
+/// <summary>
 /// Базовый класс краткой сводки diff, сериализуемой в jsonb.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(FileDiffSummary), "file")]
 [JsonDerivedType(typeof(PlaylistDiffSummary), "youtube_playlist")]
+[JsonDerivedType(typeof(HtmlElementDiffSummary), "html_element")]
 public abstract class DiffSummary
 {
 }
@@ -92,11 +110,29 @@ public class PlaylistDiffSummary : DiffSummary
 }
 
 /// <summary>
+/// Сводка diff элемента HTML-страницы.
+/// </summary>
+public class HtmlElementDiffSummary : DiffSummary
+{
+    /// <summary>
+    /// Признак изменения текста элемента без учёта пробельных символов.
+    /// False означает, что изменилась только разметка.
+    /// </summary>
+    public required bool TextChanged { get; set; }
+
+    /// <summary>
+    /// Признак того, что элемент появился на странице или исчез с неё.
+    /// </summary>
+    public required bool FoundChanged { get; set; }
+}
+
+/// <summary>
 /// Базовый класс полного содержимого diff, сериализуемого в jsonb.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(FileDiffPayload), "file")]
 [JsonDerivedType(typeof(PlaylistDiffPayload), "youtube_playlist")]
+[JsonDerivedType(typeof(HtmlElementDiffPayload), "html_element")]
 public abstract class DiffPayload
 {
 }
@@ -189,4 +225,46 @@ public class PlaylistUnavailableChange
     /// Текущее (недоступное) состояние ролика.
     /// </summary>
     public required VideoState Current { get; set; }
+}
+
+/// <summary>
+/// Полное содержимое diff элемента HTML-страницы.
+/// </summary>
+public class HtmlElementDiffPayload : DiffPayload
+{
+    /// <summary>
+    /// Признак изменения текста элемента без учёта пробельных символов.
+    /// </summary>
+    public required bool TextChanged { get; set; }
+
+    /// <summary>
+    /// Содержимое элемента до изменения. Null, если элемент не был найден.
+    /// </summary>
+    public HtmlElementContent? Previous { get; set; }
+
+    /// <summary>
+    /// Содержимое элемента после изменения. Null, если элемент не найден.
+    /// </summary>
+    public HtmlElementContent? Current { get; set; }
+}
+
+/// <summary>
+/// Содержимое элемента HTML-страницы.
+/// </summary>
+public class HtmlElementContent
+{
+    /// <summary>
+    /// Разметка внутри элемента.
+    /// </summary>
+    public required string InnerHtml { get; set; }
+
+    /// <summary>
+    /// Разметка элемента вместе с его тегом.
+    /// </summary>
+    public required string OuterHtml { get; set; }
+
+    /// <summary>
+    /// Текстовое содержимое элемента.
+    /// </summary>
+    public required string TextContent { get; set; }
 }

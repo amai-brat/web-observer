@@ -12,6 +12,10 @@ import {
   getSnapshot,
   updateTrackedResourceSchedule,
 } from '../../entities/user/tracked-resource/api'
+import type {
+  ObservationListItem,
+  TrackedResourceDetails,
+} from '../../entities/user/tracked-resource/api'
 
 const schedules = [
   { value: 'day', cron: '0 0 * * *' },
@@ -28,6 +32,48 @@ function getScheduleFromCron(cron: string): Schedule | null {
 function formatDate(value: string | null, fallback: string) {
   if (!value) return fallback
   return new Date(value).toLocaleString()
+}
+
+function getResourceUrl(resource: TrackedResourceDetails): string {
+  switch (resource.$type) {
+    case 'file':
+      return resource.fileUrl
+    case 'youtube_playlist':
+      return resource.playlistUrl
+    case 'html_element':
+      return resource.pageUrl
+  }
+}
+
+function getHtmlElementDiffKey({ snapshotSummary, diffSummary }: ObservationListItem) {
+  if (
+    snapshotSummary.$type !== 'html_element' ||
+    diffSummary?.$type !== 'html_element'
+  ) {
+    return 'resource.noChanges'
+  }
+
+  if (diffSummary.foundChanged) {
+    return snapshotSummary.found
+      ? 'resource.elementAppeared'
+      : 'resource.elementDisappeared'
+  }
+
+  return diffSummary.textChanged
+    ? 'resource.elementTextChanged'
+    : 'resource.elementMarkupChanged'
+}
+
+// Разметка получена с чужого сайта, поэтому выводится только как текст.
+function HtmlElementValue({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-2 font-semibold">{title}</p>
+      <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-3 text-xs dark:bg-gray-800">
+        {value}
+      </pre>
+    </div>
+  )
 }
 
 export default function TrackedResourcePage() {
@@ -162,16 +208,16 @@ export default function TrackedResourcePage() {
         <h1 className="break-all text-3xl font-bold text-gray-900 dark:text-white">
           {resource.$type === 'youtube_playlist'
             ? resource.playlistName ?? resource.playlistUrl
-            : resource.fileUrl}
+            : getResourceUrl(resource)}
         </h1>
 
         <a
-          href={resource.$type === 'youtube_playlist' ? resource.playlistUrl : resource.fileUrl}
+          href={getResourceUrl(resource)}
           target="_blank"
           rel="noreferrer"
           className="mt-2 inline-block break-all text-blue-600 hover:underline dark:text-blue-400"
         >
-          {resource.$type === 'youtube_playlist' ? resource.playlistUrl : resource.fileUrl}
+          {getResourceUrl(resource)}
         </a>
       </div>
 
@@ -241,6 +287,17 @@ export default function TrackedResourcePage() {
               {template?.name ?? resource.templateId}
             </p>
           </div>
+
+          {resource.$type === 'html_element' && (
+            <div>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                XPath
+              </p>
+              <p className="mt-1 break-all font-medium text-gray-900 dark:text-white">
+                {resource.xPath}
+              </p>
+            </div>
+          )}
 
           <div>
             <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -392,16 +449,26 @@ export default function TrackedResourcePage() {
                       <span className="text-sm text-gray-500 dark:text-gray-400">
                         {item.snapshotSummary.$type === 'file'
                           ? `${item.snapshotSummary.length.toLocaleString(dateLocale)} bytes`
-                          : t('resource.playlistSnapshotSummary', {
-                              videos: item.snapshotSummary.videoCount,
-                              unavailable: item.snapshotSummary.unavailableVideoCount,
-                            })}
+                          : item.snapshotSummary.$type === 'youtube_playlist'
+                            ? t('resource.playlistSnapshotSummary', {
+                                videos: item.snapshotSummary.videoCount,
+                                unavailable: item.snapshotSummary.unavailableVideoCount,
+                              })
+                            : item.snapshotSummary.found
+                              ? t('resource.elementFound')
+                              : t('resource.elementNotFound')}
                       </span>
                     </div>
 
                     {item.snapshotSummary.$type === 'file' && (
                       <p className="mt-2 break-all text-xs text-gray-500 dark:text-gray-400">
                         SHA-256: {item.snapshotSummary.sha256Sum}
+                      </p>
+                    )}
+
+                    {item.snapshotSummary.$type === 'html_element' && item.snapshotSummary.textPreview && (
+                      <p className="mt-2 break-words text-xs text-gray-500 dark:text-gray-400">
+                        {item.snapshotSummary.textPreview}
                       </p>
                     )}
 
@@ -412,12 +479,14 @@ export default function TrackedResourcePage() {
                           ? item.diffSummary.contentChanged
                             ? t('resource.changesFound')
                             : t('resource.noChanges')
-                          : t('resource.playlistDiffSummary', {
-                              added: item.diffSummary.added,
-                              removed: item.diffSummary.removed,
-                              changed: item.diffSummary.changed,
-                              unavailable: item.diffSummary.unavailable,
-                            })}
+                          : item.diffSummary.$type === 'youtube_playlist'
+                            ? t('resource.playlistDiffSummary', {
+                                added: item.diffSummary.added,
+                                removed: item.diffSummary.removed,
+                                changed: item.diffSummary.changed,
+                                unavailable: item.diffSummary.unavailable,
+                              })
+                            : t(getHtmlElementDiffKey(item))}
                     </p>
 
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -532,7 +601,7 @@ export default function TrackedResourcePage() {
 
                 {diffQuery.data && (
                   <div className="space-y-4 text-sm text-gray-700 dark:text-gray-300">
-                    {diffQuery.data.payload.$type === 'file' ? (
+                    {diffQuery.data.payload.$type === 'file' && (
                       <>
                         <p>
                           {t('resource.contentChanged')}{' '}
@@ -551,7 +620,9 @@ export default function TrackedResourcePage() {
                           </div>
                         </div>
                       </>
-                    ) : (
+                    )}
+
+                    {diffQuery.data.payload.$type === 'youtube_playlist' && (
                       <div className="space-y-4">
                         <div className="grid gap-4 sm:grid-cols-2">
                           <section className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
@@ -616,6 +687,33 @@ export default function TrackedResourcePage() {
                       </div>
                     )}
 
+                    {diffQuery.data.payload.$type === 'html_element' && (
+                      <>
+                        <p>
+                          {t('resource.textChanged')}{' '}
+                          <strong>{diffQuery.data.payload.textChanged ? t('resource.yes') : t('resource.no')}</strong>
+                        </p>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          {[
+                            { label: t('resource.before'), content: diffQuery.data.payload.previous },
+                            { label: t('resource.after'), content: diffQuery.data.payload.current },
+                          ].map(({ label, content }) => (
+                            <section key={label} className="min-w-0 space-y-3">
+                              <h3 className="font-semibold">{label}</h3>
+                              {content ? (
+                                <>
+                                  <HtmlElementValue title="textContent" value={content.textContent} />
+                                  <HtmlElementValue title="outerHTML" value={content.outerHtml} />
+                                </>
+                              ) : (
+                                <p className="text-gray-500">{t('resource.elementNotFound')}</p>
+                              )}
+                            </section>
+                          ))}
+                        </div>
+                      </>
+                    )}
+
                     <p className="break-all text-xs text-gray-500">
                       Observation: {diffQuery.data.observationId}
                     </p>
@@ -640,13 +738,15 @@ export default function TrackedResourcePage() {
 
                 {snapshotQuery.data && (
                   <div className="space-y-3 text-sm text-gray-700 dark:text-gray-300">
-                    {snapshotQuery.data.$type === 'file' ? (
+                    {snapshotQuery.data.$type === 'file' && (
                       <>
                         <p className="break-all">SHA-256: {snapshotQuery.data.sha256Sum}</p>
                         <p>{t('resource.size')}: {snapshotQuery.data.length.toLocaleString(dateLocale)} bytes</p>
                         <p className="break-all">ETag: {snapshotQuery.data.etag ?? '—'}</p>
                       </>
-                    ) : (
+                    )}
+
+                    {snapshotQuery.data.$type === 'youtube_playlist' && (
                       <>
                         <p>{t('resource.playlistVideos', { count: snapshotQuery.data.videos.length })}</p>
                         <ul className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
@@ -723,6 +823,18 @@ export default function TrackedResourcePage() {
                           })}
                         </ul>
                       </>
+                    )}
+
+                    {snapshotQuery.data.$type === 'html_element' && (
+                      snapshotQuery.data.found ? (
+                        <>
+                          <HtmlElementValue title={t('resource.elementTextContent')} value={snapshotQuery.data.textContent ?? ''} />
+                          <HtmlElementValue title={t('resource.elementInnerHtml')} value={snapshotQuery.data.innerHtml ?? ''} />
+                          <HtmlElementValue title={t('resource.elementOuterHtml')} value={snapshotQuery.data.outerHtml ?? ''} />
+                        </>
+                      ) : (
+                        <p>{t('resource.elementNotFound')}</p>
+                      )
                     )}
 
                     <p>

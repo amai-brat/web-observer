@@ -9,6 +9,7 @@ namespace WebObserver.CoreApi.Feature.Observations.GetSnapshot;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(FileGetSnapshotResponse), "file")]
 [JsonDerivedType(typeof(PlaylistGetSnapshotResponse), "youtube_playlist")]
+[JsonDerivedType(typeof(HtmlElementGetSnapshotResponse), "html_element")]
 public abstract class GetSnapshotResponse
 {
     /// <summary>
@@ -57,4 +58,30 @@ public class PlaylistGetSnapshotResponse : GetSnapshotResponse
     /// Ролики плейлиста на момент наблюдения.
     /// </summary>
     public required IReadOnlyList<VideoState> Videos { get; init; }
+}
+
+/// <summary>
+/// Ответ со снимком элемента HTML-страницы.
+/// </summary>
+public class HtmlElementGetSnapshotResponse : GetSnapshotResponse
+{
+    /// <summary>
+    /// Найден ли элемент на странице.
+    /// </summary>
+    public required bool Found { get; init; }
+
+    /// <summary>
+    /// Разметка внутри элемента. Null, если элемент не найден.
+    /// </summary>
+    public string? InnerHtml { get; init; }
+
+    /// <summary>
+    /// Разметка элемента вместе с его тегом. Null, если элемент не найден.
+    /// </summary>
+    public string? OuterHtml { get; init; }
+
+    /// <summary>
+    /// Текстовое содержимое элемента. Null, если элемент не найден.
+    /// </summary>
+    public string? TextContent { get; init; }
 }

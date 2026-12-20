@@ -1,3 +1,4 @@
+using System.Xml.XPath;
 using Cronos;
 using FluentValidation;
 
@@ -29,5 +30,35 @@ public class CreateTrackedResourceRequestValidator : AbstractValidator<CreateTra
             .NotEmpty()
             .MaximumLength(2048)
             .When(x => x is CreateYoutubePlaylistTrackedResourceRequest);
+
+        RuleFor(x => ((CreateHtmlElementTrackedResourceRequest)x).PageUrl)
+            .NotEmpty()
+            .MaximumLength(2048)
+            .Must(IsHttpUrl)
+            .WithMessage("Значение не является корректным http(s)-адресом.")
+            .When(x => x is CreateHtmlElementTrackedResourceRequest);
+
+        RuleFor(x => ((CreateHtmlElementTrackedResourceRequest)x).XPath)
+            .NotEmpty()
+            .MaximumLength(2048)
+            .Must(IsNodeSetXPath)
+            .WithMessage("Значение не является XPath-выражением, выбирающим элемент.")
+            .When(x => x is CreateHtmlElementTrackedResourceRequest);
+    }
+
+    private static bool IsHttpUrl(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    private static bool IsNodeSetXPath(string value)
+    {
+        try
+        {
+            return XPathExpression.Compile(value).ReturnType == XPathResultType.NodeSet;
+        }
+        catch (Exception ex) when (ex is XPathException or ArgumentException)
+        {
+            return false;
+        }
     }
 }

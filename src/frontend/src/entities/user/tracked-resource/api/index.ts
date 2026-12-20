@@ -1,6 +1,6 @@
 import { api } from '../../../../shared/api/axios'
 
-export type ResourceDiscriminator = 'file' | 'youtube_playlist'
+export type ResourceDiscriminator = 'file' | 'youtube_playlist' | 'html_element'
 
 export interface Template {
   id: number
@@ -59,9 +59,16 @@ export interface YoutubePlaylistTrackedResourceDetails extends TrackedResourceDe
   unavailableVideos: PlaylistUnavailableVideo[]
 }
 
+export interface HtmlElementTrackedResourceDetails extends TrackedResourceDetailsBase {
+  $type: 'html_element'
+  pageUrl: string
+  xPath: string
+}
+
 export type TrackedResourceDetails =
   | FileTrackedResourceDetails
   | YoutubePlaylistTrackedResourceDetails
+  | HtmlElementTrackedResourceDetails
 
 export interface TrackedResourcesResponse {
   items: TrackedResource[]
@@ -86,9 +93,18 @@ export interface CreateYoutubePlaylistTrackedResourceRequest {
   playlistUrl: string
 }
 
+export interface CreateHtmlElementTrackedResourceRequest {
+  $type: 'html_element'
+  templateId: number
+  cronExpression: string
+  pageUrl: string
+  xPath: string
+}
+
 export type CreateTrackedResourceRequest =
   | CreateFileTrackedResourceRequest
   | CreateYoutubePlaylistTrackedResourceRequest
+  | CreateHtmlElementTrackedResourceRequest
 
 export interface CreateTrackedResourceResponse {
   id: string
@@ -154,6 +170,17 @@ export interface PlaylistSnapshotSummary {
   unavailableVideoCount: number
 }
 
+export interface HtmlElementSnapshotSummary {
+  $type: 'html_element'
+  found: boolean
+  textPreview: string | null
+}
+
+export type SnapshotSummary =
+  | FileSnapshotSummary
+  | PlaylistSnapshotSummary
+  | HtmlElementSnapshotSummary
+
 export interface FileDiffSummary {
   $type: 'file'
   contentChanged: boolean
@@ -167,11 +194,22 @@ export interface PlaylistDiffSummary {
   unavailable: number
 }
 
+export interface HtmlElementDiffSummary {
+  $type: 'html_element'
+  textChanged: boolean
+  foundChanged: boolean
+}
+
+export type DiffSummary =
+  | FileDiffSummary
+  | PlaylistDiffSummary
+  | HtmlElementDiffSummary
+
 export interface ObservationListItem {
   id: string
   occuredAt: string
-  snapshotSummary: FileSnapshotSummary | PlaylistSnapshotSummary
-  diffSummary: FileDiffSummary | PlaylistDiffSummary | null
+  snapshotSummary: SnapshotSummary
+  diffSummary: DiffSummary | null
 }
 
 export interface ObservationsResponse {
@@ -221,10 +259,28 @@ export interface PlaylistDiffPayload {
   unavailable: PlaylistUnavailableChange[]
 }
 
+export interface HtmlElementContent {
+  innerHtml: string
+  outerHtml: string
+  textContent: string
+}
+
+export interface HtmlElementDiffPayload {
+  $type: 'html_element'
+  textChanged: boolean
+  previous: HtmlElementContent | null
+  current: HtmlElementContent | null
+}
+
+export type DiffPayload =
+  | FileDiffPayload
+  | PlaylistDiffPayload
+  | HtmlElementDiffPayload
+
 export interface GetDiffResponse {
   observationId: string
   firstObservationId: string
-  payload: FileDiffPayload | PlaylistDiffPayload
+  payload: DiffPayload
 }
 
 export interface FileSnapshotResponse {
@@ -244,9 +300,20 @@ export interface PlaylistSnapshotResponse {
   occuredAt: string
 }
 
+export interface HtmlElementSnapshotResponse {
+  $type: 'html_element'
+  found: boolean
+  innerHtml: string | null
+  outerHtml: string | null
+  textContent: string | null
+  observationId: string
+  occuredAt: string
+}
+
 export type SnapshotJsonResponse =
   | FileSnapshotResponse
   | PlaylistSnapshotResponse
+  | HtmlElementSnapshotResponse
 
 export const getDiff = async (
   id: string,

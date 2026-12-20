@@ -36,6 +36,7 @@ type Config struct {
 	ShutdownTimeout    time.Duration
 
 	MaxBodyBytes int64
+	MaxHTMLBytes int64
 	MaxRedirects int
 	UserAgent    string
 	MaxJitter    time.Duration
@@ -73,6 +74,7 @@ func Load() (Config, error) {
 		ShutdownTimeout:    envDuration("COLLECTOR_SHUTDOWN_TIMEOUT", 30*time.Second),
 
 		MaxBodyBytes: envInt64("COLLECTOR_MAX_BODY_BYTES", 512<<20),
+		MaxHTMLBytes: envInt64("COLLECTOR_MAX_HTML_BYTES", 10<<20),
 		MaxRedirects: envInt("COLLECTOR_MAX_REDIRECTS", 5),
 		UserAgent:    envString("COLLECTOR_USER_AGENT", "WebObserver-Collector/1.0"),
 		MaxJitter:    envDuration("COLLECTOR_MAX_JITTER", 15*time.Second),

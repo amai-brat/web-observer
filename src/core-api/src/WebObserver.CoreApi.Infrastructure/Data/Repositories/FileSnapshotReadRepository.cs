@@ -36,6 +36,13 @@ public class SnapshotReadRepository(ReadDbContext dbContext) : ISnapshotReadRepo
                     .ThenInclude(v => v.VideoState)
                     .FirstOrDefaultAsync(cancellationToken);
 
+            case "html_element":
+                return await dbContext.HtmlElementSnapshots
+                    .AsNoTracking()
+                    .Where(s => s.ObservationId == observationId && s.Observation!.TrackedResourceId == trackedResourceId)
+                    .Include(s => s.Observation)
+                    .FirstOrDefaultAsync(cancellationToken);
+
             default:
                 throw new NotSupportedException($"Тип ресурса '{resourceType}' не поддерживается.");
         }

@@ -16,6 +16,7 @@ import (
 	"webobserver/collector/internal/fetch"
 	"webobserver/collector/internal/observer"
 	"webobserver/collector/internal/observer/file"
+	"webobserver/collector/internal/observer/htmlelement"
 	youtubeobserver "webobserver/collector/internal/observer/youtube"
 	"webobserver/collector/internal/pipeline"
 	"webobserver/collector/internal/ratelimit"
@@ -69,6 +70,7 @@ func run() error {
 
 	registry := observer.NewRegistry(log)
 	registry.Register(file.New(httpClient, objectStorage, cfg.MaxBodyBytes))
+	registry.Register(htmlelement.New(httpClient, cfg.MaxHTMLBytes))
 
 	if cfg.YouTubeAPIKey == "" {
 		log.Warn("YOUTUBE_API_KEY is not set; youtube_playlist resources will not be observed")
