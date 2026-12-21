@@ -138,10 +138,30 @@ public class AuthEndpointsTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var content = await response.Content.ReadFromJsonAsync<GetTemplatesResponse>();
         Assert.NotNull(content);
-        var template = Assert.Single(content!.Templates);
+        Assert.Equal(3, content!.Templates.Count);
+
+        var template = content.Templates[0];
         Assert.Equal(1, template.Id);
         Assert.Equal("Файл в интернете", template.Name);
         Assert.Equal("file", template.Discriminator);
         Assert.True(template.SupportsStorage);
+        Assert.Equal("file_sha256_changed", template.Trigger);
+        Assert.Equal("Изменился SHA-256 файла", template.TriggerDescription);
+
+        var playlistTemplate = content.Templates[1];
+        Assert.Equal(2, playlistTemplate.Id);
+        Assert.Equal("Плейлист YouTube", playlistTemplate.Name);
+        Assert.Equal("youtube_playlist", playlistTemplate.Discriminator);
+        Assert.False(playlistTemplate.SupportsStorage);
+        Assert.Equal("youtube_video_unavailable", playlistTemplate.Trigger);
+        Assert.Equal("Ролик плейлиста стал недоступен", playlistTemplate.TriggerDescription);
+
+        var htmlElementTemplate = content.Templates[2];
+        Assert.Equal(3, htmlElementTemplate.Id);
+        Assert.Equal("Элемент HTML", htmlElementTemplate.Name);
+        Assert.Equal("html_element", htmlElementTemplate.Discriminator);
+        Assert.False(htmlElementTemplate.SupportsStorage);
+        Assert.Equal("html_element_value_changed", htmlElementTemplate.Trigger);
+        Assert.Equal("Изменилось значение элемента HTML", htmlElementTemplate.TriggerDescription);
     }
 }

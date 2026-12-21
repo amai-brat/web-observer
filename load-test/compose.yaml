@@ -1,0 +1,171 @@
+name: web-observer-load-test
+
+services:
+  # PostgreSQL master (collector writes here, core-api WriteDb points here)
+  postgres0:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-appuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app_password}
+      POSTGRES_DB: ${POSTGRES_DB:-appuser}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-replpassword}
+    command: ["postgres", "-c", "wal_keep_size=512MB"]
+    ports:
+      - "127.0.0.1:${LOADTEST_PG0_PORT:-15440}:5432"
+    volumes:
+      - pgdata0:/var/lib/postgresql
+      - ../deploy/init-primary.sh:/docker-entrypoint-initdb.d/01-init-primary.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-appuser} -d ${POSTGRES_DB:-appuser}"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
+  # PostgreSQL hot standby 1 (read replica)
+  postgres1:
+    image: postgres:18
+    environment:
+      PRIMARY_HOST: postgres0
+      PRIMARY_PORT: "5432"
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-replpassword}
+    entrypoint: ["/bin/bash", "/usr/local/bin/init-standby.sh"]
+    depends_on:
+      postgres0:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${LOADTEST_PG1_PORT:-15441}:5432"
+    volumes:
+      - pgdata1:/var/lib/postgresql
+      - ../deploy/init-standby.sh:/usr/local/bin/init-standby.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-appuser} -d ${POSTGRES_DB:-appuser}"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  # PostgreSQL hot standby 2 (read replica)
+  postgres2:
+    image: postgres:18
+    environment:
+      PRIMARY_HOST: postgres0
+      PRIMARY_PORT: "5432"
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-replpassword}
+    entrypoint: ["/bin/bash", "/usr/local/bin/init-standby.sh"]
+    depends_on:
+      postgres0:
+        condition: service_healthy
+      postgres1:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${LOADTEST_PG2_PORT:-15442}:5432"
+    volumes:
+      - pgdata2:/var/lib/postgresql
+      - ../deploy/init-standby.sh:/usr/local/bin/init-standby.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-appuser} -d ${POSTGRES_DB:-appuser}"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  # Deterministic HTTP origin observed by the collector
+  target:
+    build:
+      context: ./target
+    environment:
+      TARGET_LATENCY: ${TARGET_LATENCY:-50ms}
+      TARGET_JITTER: ${TARGET_JITTER:-0ms}
+      TARGET_BODY_BYTES: ${TARGET_BODY_BYTES:-1024}
+      TARGET_CHANGE_INTERVAL: ${TARGET_CHANGE_INTERVAL:-0s}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  core-api:
+    build:
+      context: ../src/core-api
+      dockerfile: Dockerfile
+    depends_on:
+      postgres0:
+        condition: service_healthy
+      postgres1:
+        condition: service_healthy
+      postgres2:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${LOADTEST_API_PORT:-18080}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__WriteDb: "Host=postgres0;Port=5432;Database=${POSTGRES_DB:-appuser};Username=${POSTGRES_USER:-appuser};Password=${POSTGRES_PASSWORD:-app_password}"
+      # Default is reads through replicas. scripts/run.sh overrides this to
+      # compare splitting on vs. forcing all reads onto the master.
+      ConnectionStrings__ReadDb: "${CORE_API_READ_DB:-Host=postgres1:5432,postgres2:5432,postgres0:5432;Database=appuser;Username=appuser;Password=app_password;Target Session Attributes=prefer-standby;Load Balance Hosts=true}"
+      JwtOptions__SecretKey: ${JWT_SECRET_KEY:-development-secret-key-with-length-at-least-32-characters}
+      S3Options__ServiceUrl: http://rustfs:9000
+      S3Options__PublicServiceUrl: http://localhost
+      S3Options__AccessKey: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      S3Options__SecretKey: ${RUSTFS_SECRET_KEY:-rustfsadmin}
+      S3Options__Bucket: ${S3_BUCKET:-web-observer}
+      S3Options__ForcePathStyle: "true"
+      # Email notifications are disabled in load tests.
+      RabbitMqOptions__Enabled: "false"
+
+  collector:
+    build:
+      context: ../src/collector
+    depends_on:
+      postgres0:
+        condition: service_healthy
+      core-api:
+        condition: service_started
+    environment:
+      COLLECTOR_DATABASE_URL: "postgres://${POSTGRES_USER:-appuser}:${POSTGRES_PASSWORD:-app_password}@postgres0:5432/${POSTGRES_DB:-appuser}?sslmode=disable"
+      COLLECTOR_INSTANCE_ID: ${COLLECTOR_INSTANCE_ID:-}
+      COLLECTOR_WORKERS: ${COLLECTOR_WORKERS:-8}
+      COLLECTOR_CLAIM_BATCH: ${COLLECTOR_CLAIM_BATCH:-32}
+      COLLECTOR_POLL_INTERVAL: ${COLLECTOR_POLL_INTERVAL:-250ms}
+      COLLECTOR_LEASE_DURATION: ${COLLECTOR_LEASE_DURATION:-5m}
+      COLLECTOR_OBSERVATION_TIMEOUT: ${COLLECTOR_OBSERVATION_TIMEOUT:-5m}
+      COLLECTOR_SAVE_TIMEOUT: ${COLLECTOR_SAVE_TIMEOUT:-30s}
+      COLLECTOR_MAX_JITTER: 0s
+      COLLECTOR_PER_HOST_RPS: ${COLLECTOR_PER_HOST_RPS:-10000}
+      COLLECTOR_PER_HOST_BURST: ${COLLECTOR_PER_HOST_BURST:-10000}
+      COLLECTOR_PER_HOST_CONCURRENCY: ${COLLECTOR_PER_HOST_CONCURRENCY:-1000}
+      COLLECTOR_MAX_LIMITER_DELAY: ${COLLECTOR_MAX_LIMITER_DELAY:-2s}
+      COLLECTOR_ALLOW_PRIVATE_ADDRESSES: "true"
+      COLLECTOR_NOTIFICATIONS_ENABLED: "false"
+      COLLECTOR_LOG_LEVEL: ${COLLECTOR_LOG_LEVEL:-info}
+      # S3 is intentionally unused by the DB load scenarios (save_to_storage=false).
+      S3_ENDPOINT: http://rustfs:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      S3_SECRET_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
+      S3_BUCKET: ${S3_BUCKET:-web-observer}
+      S3_FORCE_PATH_STYLE: "true"
+
+  k6:
+    image: grafana/k6:0.55.0
+    profiles: ["tools"]
+    depends_on:
+      core-api:
+        condition: service_started
+    environment:
+      BASE_URL: http://core-api:8080
+      LOADTEST_EMAIL: ${LOADTEST_EMAIL:-lt-user@example.com}
+      LOADTEST_PASSWORD: ${LOADTEST_PASSWORD:-LoadTest123!}
+    volumes:
+      - ./k6:/scripts:ro
+      - ./results:/results
+
+volumes:
+  pgdata0:
+  pgdata1:
+  pgdata2:

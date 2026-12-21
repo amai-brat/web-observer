@@ -17,13 +17,13 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208161819_AddSchedulingFields";
+    public override string LastMigrationId => "20261220183308_AddTemplateTriggers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -84,6 +84,30 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("file_snapshots");
             });
 
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.HtmlElementSnapshot", b =>
+            {
+                b.Property<Guid>("ObservationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("observation_id");
+
+                b.Property<string>("InnerHtml")
+                    .HasColumnType("text")
+                    .HasColumnName("inner_html");
+
+                b.Property<string>("OuterHtml")
+                    .HasColumnType("text")
+                    .HasColumnName("outer_html");
+
+                b.Property<string>("TextContent")
+                    .HasColumnType("text")
+                    .HasColumnName("text_content");
+
+                b.HasKey("ObservationId")
+                    .HasName("pk_html_element_snapshots");
+
+                b.ToTable("html_element_snapshots");
+            });
+
         modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.Observation", b =>
             {
                 b.Property<Guid>("Id")
@@ -114,6 +138,81 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_observations_tracked_resource_id_occured_at");
 
                 b.ToTable("observations");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.PlaylistSnapshot", b =>
+            {
+                b.Property<Guid>("ObservationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("observation_id");
+
+                b.HasKey("ObservationId")
+                    .HasName("pk_playlist_snapshots");
+
+                b.ToTable("playlist_snapshots");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.PlaylistSnapshotVideo", b =>
+            {
+                b.Property<Guid>("ObservationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("observation_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<Guid>("VideoStateId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("video_state_id");
+
+                b.HasKey("ObservationId", "Position")
+                    .HasName("pk_playlist_snapshot_videos");
+
+                b.HasIndex("VideoStateId")
+                    .HasDatabaseName("ix_playlist_snapshot_videos_video_state_id");
+
+                b.ToTable("playlist_snapshot_videos");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.PlaylistUnavailableVideo", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("CurrentVideoStateId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("current_video_state_id");
+
+                b.Property<Guid?>("SavedVideoStateId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("saved_video_state_id");
+
+                b.Property<Guid>("TrackedResourceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tracked_resource_id");
+
+                b.Property<string>("VideoId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("video_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_playlist_unavailable_videos");
+
+                b.HasIndex("CurrentVideoStateId")
+                    .HasDatabaseName("ix_playlist_unavailable_videos_current_video_state_id");
+
+                b.HasIndex("SavedVideoStateId")
+                    .HasDatabaseName("ix_playlist_unavailable_videos_saved_video_state_id");
+
+                b.HasIndex("TrackedResourceId", "VideoId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_playlist_unavailable_videos_tracked_resource_id_video_id");
+
+                b.ToTable("playlist_unavailable_videos");
             });
 
         modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.Template", b =>
@@ -147,6 +246,18 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("supports_storage");
 
+                b.Property<string>("Trigger")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("trigger");
+
+                b.Property<string>("TriggerDescription")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("trigger_description");
+
                 b.HasKey("Id")
                     .HasName("pk_templates");
 
@@ -159,7 +270,29 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                         Description = "Отслеживание файла по URL: фиксирует изменения содержимого, размера и etag.",
                         Discriminator = "file",
                         Name = "Файл в интернете",
-                        SupportsStorage = true
+                        SupportsStorage = true,
+                        Trigger = "file_sha256_changed",
+                        TriggerDescription = "Изменился SHA-256 файла"
+                    },
+                    new
+                    {
+                        Id = 2,
+                        Description = "Отслеживание плейлиста YouTube: добавленные, удалённые, изменённые и ставшие недоступными ролики.",
+                        Discriminator = "youtube_playlist",
+                        Name = "Плейлист YouTube",
+                        SupportsStorage = false,
+                        Trigger = "youtube_video_unavailable",
+                        TriggerDescription = "Ролик плейлиста стал недоступен"
+                    },
+                    new
+                    {
+                        Id = 3,
+                        Description = "Отслеживание элемента HTML-страницы по XPath: фиксирует изменения разметки и текста. Страница загружается без выполнения JavaScript.",
+                        Discriminator = "html_element",
+                        Name = "Элемент HTML",
+                        SupportsStorage = false,
+                        Trigger = "html_element_value_changed",
+                        TriggerDescription = "Изменилось значение элемента HTML"
                     });
             });
 
@@ -286,6 +419,63 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("users");
             });
 
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.VideoState", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("description");
+
+                b.Property<DateTimeOffset?>("PublishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("published_at");
+
+                b.Property<DateTimeOffset>("SavedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("saved_at");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("status");
+
+                b.Property<string>("ThumbnailUrl")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("thumbnail_url");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("title");
+
+                b.Property<string>("VideoId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("video_id");
+
+                b.Property<string>("VideoOwnerChannelTitle")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("video_owner_channel_title");
+
+                b.HasKey("Id")
+                    .HasName("pk_video_states");
+
+                b.HasIndex("VideoId", "SavedAt")
+                    .HasDatabaseName("ix_video_states_video_id_saved_at");
+
+                b.ToTable("video_states");
+            });
+
         modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.FileTrackedResource", b =>
             {
                 b.HasBaseType("WebObserver.CoreApi.Core.Entities.TrackedResource");
@@ -299,6 +489,47 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("tracked_resources");
 
                 b.HasDiscriminator().HasValue("file");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.HtmlElementTrackedResource", b =>
+            {
+                b.HasBaseType("WebObserver.CoreApi.Core.Entities.TrackedResource");
+
+                b.Property<string>("PageUrl")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("page_url");
+
+                b.Property<string>("XPath")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("xpath");
+
+                b.ToTable("tracked_resources");
+
+                b.HasDiscriminator().HasValue("html_element");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.YoutubePlaylistTrackedResource", b =>
+            {
+                b.HasBaseType("WebObserver.CoreApi.Core.Entities.TrackedResource");
+
+                b.Property<string>("PlaylistName")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("playlist_name");
+
+                b.Property<string>("PlaylistUrl")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("playlist_url");
+
+                b.ToTable("tracked_resources");
+
+                b.HasDiscriminator().HasValue("youtube_playlist");
             });
 
         modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.Diff", b =>
@@ -334,6 +565,18 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Observation");
             });
 
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.HtmlElementSnapshot", b =>
+            {
+                b.HasOne("WebObserver.CoreApi.Core.Entities.Observation", "Observation")
+                    .WithOne()
+                    .HasForeignKey("WebObserver.CoreApi.Core.Entities.HtmlElementSnapshot", "ObservationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_html_element_snapshots_observations_observation_id");
+
+                b.Navigation("Observation");
+            });
+
         modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.Observation", b =>
             {
                 b.HasOne("WebObserver.CoreApi.Core.Entities.TrackedResource", "TrackedResource")
@@ -342,6 +585,68 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_observations_tracked_resources_tracked_resource_id");
+
+                b.Navigation("TrackedResource");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.PlaylistSnapshot", b =>
+            {
+                b.HasOne("WebObserver.CoreApi.Core.Entities.Observation", "Observation")
+                    .WithOne()
+                    .HasForeignKey("WebObserver.CoreApi.Core.Entities.PlaylistSnapshot", "ObservationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_playlist_snapshots_observations_observation_id");
+
+                b.Navigation("Observation");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.PlaylistSnapshotVideo", b =>
+            {
+                b.HasOne("WebObserver.CoreApi.Core.Entities.PlaylistSnapshot", "Snapshot")
+                    .WithMany("Videos")
+                    .HasForeignKey("ObservationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_playlist_snapshot_videos_playlist_snapshots_observation_id");
+
+                b.HasOne("WebObserver.CoreApi.Core.Entities.VideoState", "VideoState")
+                    .WithMany()
+                    .HasForeignKey("VideoStateId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_playlist_snapshot_videos_video_states_video_state_id");
+
+                b.Navigation("Snapshot");
+
+                b.Navigation("VideoState");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.PlaylistUnavailableVideo", b =>
+            {
+                b.HasOne("WebObserver.CoreApi.Core.Entities.VideoState", "CurrentVideoState")
+                    .WithMany()
+                    .HasForeignKey("CurrentVideoStateId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_playlist_unavailable_videos_video_states_current_video_stat");
+
+                b.HasOne("WebObserver.CoreApi.Core.Entities.VideoState", "SavedVideoState")
+                    .WithMany()
+                    .HasForeignKey("SavedVideoStateId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_playlist_unavailable_videos_video_states_saved_video_state_");
+
+                b.HasOne("WebObserver.CoreApi.Core.Entities.YoutubePlaylistTrackedResource", "TrackedResource")
+                    .WithMany("UnavailableVideos")
+                    .HasForeignKey("TrackedResourceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_playlist_unavailable_videos_tracked_resources_tracked_resou");
+
+                b.Navigation("CurrentVideoState");
+
+                b.Navigation("SavedVideoState");
 
                 b.Navigation("TrackedResource");
             });
@@ -365,6 +670,16 @@ partial class WriteDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Template");
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.PlaylistSnapshot", b =>
+            {
+                b.Navigation("Videos");
+            });
+
+        modelBuilder.Entity("WebObserver.CoreApi.Core.Entities.YoutubePlaylistTrackedResource", b =>
+            {
+                b.Navigation("UnavailableVideos");
             });
 #pragma warning restore 612, 618
     }

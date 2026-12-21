@@ -7,15 +7,75 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-appuser}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app_password}
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-replpassword}
+    command: ["postgres", "-c", "wal_keep_size=512MB"]
     ports:
       - "5440:5432"
     volumes:
       - pgdata0:/var/lib/postgresql
+      - ./init-primary.sh:/docker-entrypoint-initdb.d/01-init-primary.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-appuser}"]
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+
+  # postgres (hot stand-by, read-only) 1
+  postgres1:
+    image: postgres:18
+    container_name: postgres1
+    environment:
+      PRIMARY_HOST: postgres0
+      PRIMARY_PORT: "5432"
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-replpassword}
+    entrypoint: ["/bin/bash", "/usr/local/bin/init-standby.sh"]
+    depends_on:
+      postgres0:
+        condition: service_healthy
+    ports:
+      - "5441:5432"
+    volumes:
+      - pgdata1:/var/lib/postgresql
+      - ./init-standby.sh:/usr/local/bin/init-standby.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-appuser} -d ${POSTGRES_DB:-appuser}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  # postgres (hot stand-by, read-only) 2
+  postgres2:
+    image: postgres:18
+    container_name: postgres2
+    environment:
+      PRIMARY_HOST: postgres0
+      PRIMARY_PORT: "5432"
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-replpassword}
+    entrypoint: ["/bin/bash", "/usr/local/bin/init-standby.sh"]
+    depends_on:
+      postgres0:
+        condition: service_healthy
+      # Клонируем реплики по очереди, чтобы не ловить гонку на WAL
+      postgres1:
+        condition: service_healthy
+    ports:
+      - "5442:5432"
+    volumes:
+      - pgdata2:/var/lib/postgresql
+      - ./init-standby.sh:/usr/local/bin/init-standby.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-appuser} -d ${POSTGRES_DB:-appuser}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
 
   # S3
   rustfs:
@@ -26,8 +86,9 @@ services:
         condition: service_completed_successfully
     security_opt:
       - "no-new-privileges:true"
+    expose:
+      - "9000" # S3 API port (доступен снаружи только через Caddy)
     ports:
-      - "${RUSTFS_S3_PORT:-9000}:9000" # S3 API port
       - "${RUSTFS_CONSOLE_PORT:-9001}:9001" # Console port
     environment:
       - RUSTFS_VOLUMES=/data
@@ -72,7 +133,111 @@ services:
       retries: 3
       start_period: 40s
 
-  # Collector
+  # mailbox for local email testing
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_HTTP_PORT:-8025}:8025"
+    volumes:
+      - mailpit_data:/data
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 500
+    restart: unless-stopped
+
+  # message broker for collector -> core-api notifications
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-webobserver}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-webobserver}
+    ports:
+      - "${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  # gateway
+  caddy:
+    build:
+      context: ..
+      dockerfile: deploy/Caddy.Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+    container_name: caddy
+    depends_on:
+      core-api:
+        condition: service_started
+      rustfs:
+        condition: service_healthy
+    environment:
+      APP_HOST: ${APP_HOST:-localhost}
+      S3_BUCKET: ${S3_BUCKET:-web-observer}
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+  # core-api
+  core-api:
+    build:
+      context: ../src/core-api
+      dockerfile: Dockerfile
+    container_name: core-api
+    depends_on:
+      postgres0:
+        condition: service_healthy
+      postgres1:
+        condition: service_healthy
+      postgres2:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__WriteDb: "Host=postgres0;Port=5432;Database=${POSTGRES_DB:-appuser};Username=${POSTGRES_USER:-appuser};Password=${POSTGRES_PASSWORD:-app_password}"
+      ConnectionStrings__ReadDb: "Host=postgres1:5432,postgres2:5432,postgres0:5432;Database=${POSTGRES_DB:-appuser};Username=${POSTGRES_USER:-appuser};Password=${POSTGRES_PASSWORD:-app_password};Target Session Attributes=prefer-standby;Load Balance Hosts=true"
+      JwtOptions__SecretKey: ${JWT_SECRET_KEY:-development-secret-key-with-length-at-least-32-characters}
+      S3Options__ServiceUrl: http://rustfs:9000
+      S3Options__PublicServiceUrl: https://${APP_HOST:-localhost}
+      S3Options__AccessKey: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      S3Options__SecretKey: ${RUSTFS_SECRET_KEY:-rustfsadmin}
+      S3Options__Bucket: ${S3_BUCKET:-web-observer}
+      S3Options__ForcePathStyle: "true"
+      RabbitMqOptions__HostName: rabbitmq
+      RabbitMqOptions__Port: "5672"
+      RabbitMqOptions__UserName: ${RABBITMQ_USER:-webobserver}
+      RabbitMqOptions__Password: ${RABBITMQ_PASSWORD:-webobserver}
+      RabbitMqOptions__Exchange: ${RABBITMQ_NOTIFICATION_EXCHANGE:-web-observer.notifications}
+      RabbitMqOptions__Queue: ${RABBITMQ_NOTIFICATION_QUEUE:-web-observer.notifications.email}
+      RabbitMqOptions__RoutingKey: ${RABBITMQ_NOTIFICATION_ROUTING_KEY:-email}
+      SmtpOptions__Host: mailpit
+      SmtpOptions__Port: "1025"
+      SmtpOptions__FromAddress: ${SMTP_FROM_ADDRESS:-noreply@web-observer.local}
+      SmtpOptions__FromName: ${SMTP_FROM_NAME:-WebObserver}
+    expose:
+      - "8080"
+    restart: unless-stopped
+
+  # collector
   collector:
     build:
       context: ../src/collector
@@ -82,6 +247,8 @@ services:
         condition: service_healthy
       rustfs:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       COLLECTOR_DATABASE_URL: postgres://${POSTGRES_USER:-appuser}:${POSTGRES_PASSWORD:-app_password}@postgres0:5432/${POSTGRES_DB:-appuser}?sslmode=disable
       S3_ENDPOINT: http://rustfs:9000
@@ -90,6 +257,11 @@ services:
       S3_SECRET_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
       S3_BUCKET: ${S3_BUCKET:-web-observer}
       S3_FORCE_PATH_STYLE: "true"
+      COLLECTOR_YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      COLLECTOR_RABBITMQ_URL: amqp://${RABBITMQ_USER:-webobserver}:${RABBITMQ_PASSWORD:-webobserver}@rabbitmq:5672/
+      COLLECTOR_RABBITMQ_EXCHANGE: ${RABBITMQ_NOTIFICATION_EXCHANGE:-web-observer.notifications}
+      COLLECTOR_RABBITMQ_QUEUE: ${RABBITMQ_NOTIFICATION_QUEUE:-web-observer.notifications.email}
+      COLLECTOR_RABBITMQ_ROUTING_KEY: ${RABBITMQ_NOTIFICATION_ROUTING_KEY:-email}
       COLLECTOR_LOG_LEVEL: ${COLLECTOR_LOG_LEVEL:-info}
     restart: unless-stopped
 
@@ -113,5 +285,11 @@ services:
 
 volumes:
   pgdata0:
+  pgdata1:
+  pgdata2:
   rustfs_data:
   logs:
+  caddy_data:
+  caddy_config:
+  rabbitmq_data:
+  mailpit_data:

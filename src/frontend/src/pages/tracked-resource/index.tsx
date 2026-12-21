@@ -12,6 +12,10 @@ import {
   getSnapshot,
   updateTrackedResourceSchedule,
 } from '../../entities/user/tracked-resource/api'
+import type {
+  ObservationListItem,
+  TrackedResourceDetails,
+} from '../../entities/user/tracked-resource/api'
 
 const schedules = [
   { value: 'day', cron: '0 0 * * *' },
@@ -28,6 +32,48 @@ function getScheduleFromCron(cron: string): Schedule | null {
 function formatDate(value: string | null, fallback: string) {
   if (!value) return fallback
   return new Date(value).toLocaleString()
+}
+
+function getResourceUrl(resource: TrackedResourceDetails): string {
+  switch (resource.$type) {
+    case 'file':
+      return resource.fileUrl
+    case 'youtube_playlist':
+      return resource.playlistUrl
+    case 'html_element':
+      return resource.pageUrl
+  }
+}
+
+function getHtmlElementDiffKey({ snapshotSummary, diffSummary }: ObservationListItem) {
+  if (
+    snapshotSummary.$type !== 'html_element' ||
+    diffSummary?.$type !== 'html_element'
+  ) {
+    return 'resource.noChanges'
+  }
+
+  if (diffSummary.foundChanged) {
+    return snapshotSummary.found
+      ? 'resource.elementAppeared'
+      : 'resource.elementDisappeared'
+  }
+
+  return diffSummary.textChanged
+    ? 'resource.elementTextChanged'
+    : 'resource.elementMarkupChanged'
+}
+
+// Разметка получена с чужого сайта, поэтому выводится только как текст.
+function HtmlElementValue({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-2 font-semibold">{title}</p>
+      <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-3 text-xs dark:bg-gray-800">
+        {value}
+      </pre>
+    </div>
+  )
 }
 
 export default function TrackedResourcePage() {
@@ -160,18 +206,72 @@ export default function TrackedResourcePage() {
 
       <div className="mb-8">
         <h1 className="break-all text-3xl font-bold text-gray-900 dark:text-white">
-          {resource.fileUrl}
+          {resource.$type === 'youtube_playlist'
+            ? resource.playlistName ?? resource.playlistUrl
+            : getResourceUrl(resource)}
         </h1>
 
         <a
-          href={resource.fileUrl}
+          href={getResourceUrl(resource)}
           target="_blank"
           rel="noreferrer"
           className="mt-2 inline-block break-all text-blue-600 hover:underline dark:text-blue-400"
         >
-          {resource.fileUrl}
+          {getResourceUrl(resource)}
         </a>
       </div>
+
+      {resource.$type === 'youtube_playlist' && (
+        <section className="mb-8 rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+          <h2 className="mb-5 text-xl font-semibold text-gray-900 dark:text-white">
+            {t('resource.unavailableVideos')}
+          </h2>
+          {resource.unavailableVideos.length === 0 ? (
+            <p className="text-gray-500 dark:text-gray-400">{t('resource.noUnavailableVideos')}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead className="bg-gray-100 dark:bg-gray-800">
+                  <tr>
+                    <th className="px-4 py-3">{t('resource.video')}</th>
+                    <th className="px-4 py-3">{t('resource.currentVersion')}</th>
+                    <th className="px-4 py-3">{t('resource.savedVersion')}</th>
+                    <th className="px-4 py-3">{t('resource.archive')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {resource.unavailableVideos.map((video) => (
+                    <tr key={video.videoId} className="border-t border-gray-200 align-top dark:border-gray-700">
+                      <td className="px-4 py-4">
+                        <a className="font-medium text-blue-600 hover:underline dark:text-blue-400" href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`} target="_blank" rel="noreferrer">
+                          {video.currentVideoState.title || video.videoId}
+                        </a>
+                        <p className="mt-1 break-all text-xs text-gray-500">{video.videoId}</p>
+                      </td>
+                      <td className="px-4 py-4 text-gray-700 dark:text-gray-300">
+                        <p>{video.currentVideoState.status}</p>
+                        {video.currentVideoState.videoOwnerChannelTitle && <p className="mt-1 text-xs text-gray-500">{video.currentVideoState.videoOwnerChannelTitle}</p>}
+                      </td>
+                      <td className="px-4 py-4 text-gray-700 dark:text-gray-300">
+                        {video.savedVideoState ? (
+                          <>
+                            <p className="font-medium">{video.savedVideoState.title || video.videoId}</p>
+                            <p className="mt-1">{video.savedVideoState.status}</p>
+                            <p className="mt-1 text-xs text-gray-500">{new Date(video.savedVideoState.savedAt).toLocaleString(dateLocale)}</p>
+                          </>
+                        ) : <span className="text-gray-500">{t('resource.noSavedVersion')}</span>}
+                      </td>
+                      <td className="px-4 py-4">
+                        <a className="text-blue-600 hover:underline dark:text-blue-400" href={`https://web.archive.org/web/*/https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`} target="_blank" rel="noreferrer">{t('resource.searchArchive')}</a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="mb-8 rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
         <h2 className="mb-5 text-xl font-semibold text-gray-900 dark:text-white">
@@ -186,7 +286,23 @@ export default function TrackedResourcePage() {
             <p className="mt-1 font-medium text-gray-900 dark:text-white">
               {template?.name ?? resource.templateId}
             </p>
+            {template?.triggerDescription && (
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                {t('resource.trigger')}: {template.triggerDescription}
+              </p>
+            )}
           </div>
+
+          {resource.$type === 'html_element' && (
+            <div>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                XPath
+              </p>
+              <p className="mt-1 break-all font-medium text-gray-900 dark:text-white">
+                {resource.xPath}
+              </p>
+            </div>
+          )}
 
           <div>
             <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -336,20 +452,46 @@ export default function TrackedResourcePage() {
                       </p>
 
                       <span className="text-sm text-gray-500 dark:text-gray-400">
-                        {item.snapshotSummary.length.toLocaleString(dateLocale)} bytes
+                        {item.snapshotSummary.$type === 'file'
+                          ? `${item.snapshotSummary.length.toLocaleString(dateLocale)} bytes`
+                          : item.snapshotSummary.$type === 'youtube_playlist'
+                            ? t('resource.playlistSnapshotSummary', {
+                                videos: item.snapshotSummary.videoCount,
+                                unavailable: item.snapshotSummary.unavailableVideoCount,
+                              })
+                            : item.snapshotSummary.found
+                              ? t('resource.elementFound')
+                              : t('resource.elementNotFound')}
                       </span>
                     </div>
 
-                    <p className="mt-2 break-all text-xs text-gray-500 dark:text-gray-400">
-                      SHA-256: {item.snapshotSummary.sha256Sum}
-                    </p>
+                    {item.snapshotSummary.$type === 'file' && (
+                      <p className="mt-2 break-all text-xs text-gray-500 dark:text-gray-400">
+                        SHA-256: {item.snapshotSummary.sha256Sum}
+                      </p>
+                    )}
+
+                    {item.snapshotSummary.$type === 'html_element' && item.snapshotSummary.textPreview && (
+                      <p className="mt-2 break-words text-xs text-gray-500 dark:text-gray-400">
+                        {item.snapshotSummary.textPreview}
+                      </p>
+                    )}
 
                     <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
-                      {item.diffSummary
-                        ? item.diffSummary.contentChanged
-                          ? t('resource.changesFound')
-                          : t('resource.noChanges')
-                        : t('resource.noChangesOrFirstObservation')}
+                      {!item.diffSummary
+                        ? t('resource.noChangesOrFirstObservation')
+                        : item.diffSummary.$type === 'file'
+                          ? item.diffSummary.contentChanged
+                            ? t('resource.changesFound')
+                            : t('resource.noChanges')
+                          : item.diffSummary.$type === 'youtube_playlist'
+                            ? t('resource.playlistDiffSummary', {
+                                added: item.diffSummary.added,
+                                removed: item.diffSummary.removed,
+                                changed: item.diffSummary.changed,
+                                unavailable: item.diffSummary.unavailable,
+                              })
+                            : t(getHtmlElementDiffKey(item))}
                     </p>
 
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -464,40 +606,118 @@ export default function TrackedResourcePage() {
 
                 {diffQuery.data && (
                   <div className="space-y-4 text-sm text-gray-700 dark:text-gray-300">
-                    <p>
-                      {t('resource.contentChanged')}{' '}
-                      <strong>
-                        {diffQuery.data.payload.contentChanged
-                          ? t('resource.yes')
-                          : t('resource.no')}
-                      </strong>
-                    </p>
+                    {diffQuery.data.payload.$type === 'file' && (
+                      <>
+                        <p>
+                          {t('resource.contentChanged')}{' '}
+                          <strong>{diffQuery.data.payload.contentChanged ? t('resource.yes') : t('resource.no')}</strong>
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                            <p className="mb-2 font-semibold">ETag</p>
+                            <p className="break-all">{t('resource.before')}: {diffQuery.data.payload.etagChangedFrom ?? '—'}</p>
+                            <p className="break-all">{t('resource.after')}: {diffQuery.data.payload.etagChangedTo ?? '—'}</p>
+                          </div>
+                          <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                            <p className="mb-2 font-semibold">SHA-256</p>
+                            <p className="break-all">{t('resource.before')}: {diffQuery.data.payload.sha256ChangedFrom ?? '—'}</p>
+                            <p className="break-all">{t('resource.after')}: {diffQuery.data.payload.sha256ChangedTo ?? '—'}</p>
+                          </div>
+                        </div>
+                      </>
+                    )}
 
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
-                        <p className="mb-2 font-semibold">ETag</p>
-                        <p className="break-all">
-                          {t('resource.before')}:{' '}
-                          {diffQuery.data.payload.etagChangedFrom ?? '—'}
-                        </p>
-                        <p className="break-all">
-                          {t('resource.after')}:{' '}
-                          {diffQuery.data.payload.etagChangedTo ?? '—'}
-                        </p>
+                    {diffQuery.data.payload.$type === 'youtube_playlist' && (
+                      <div className="space-y-4">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <section className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                            <h3 className="mb-2 font-semibold">{t('resource.added')} ({diffQuery.data.payload.added.length})</h3>
+                            <ul className="space-y-2">
+                              {diffQuery.data.payload.added.map((video) => (
+                                <li key={video.id}>
+                                  <a
+                                    href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-blue-600 hover:underline dark:text-blue-400"
+                                  >
+                                    {video.title || video.videoId}
+                                  </a>
+                                  <p className="text-xs text-gray-500">{video.videoOwnerChannelTitle ?? video.status}</p>
+                                </li>
+                              ))}
+                            </ul>
+                          </section>
+                          <section className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                            <h3 className="mb-2 font-semibold">{t('resource.removed')} ({diffQuery.data.payload.removed.length})</h3>
+                            <ul className="space-y-2">
+                              {diffQuery.data.payload.removed.map((video) => (
+                                <li key={video.id}>
+                                  <a
+                                    href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-blue-600 hover:underline dark:text-blue-400"
+                                  >
+                                    {video.title || video.videoId}
+                                  </a>
+                                  <p className="text-xs text-gray-500">{video.videoOwnerChannelTitle ?? video.status}</p>
+                                </li>
+                              ))}
+                            </ul>
+                          </section>
+                        </div>
+                        <section className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                          <h3 className="mb-2 font-semibold">{t('resource.changed')} ({diffQuery.data.payload.changed.length})</h3>
+                          <ul className="space-y-3">
+                            {diffQuery.data.payload.changed.map(({ previous, current }) => (
+                              <li key={`${previous.id}-${current.id}`} className="grid gap-2 sm:grid-cols-2">
+                                <p>{t('resource.before')}: {previous.title || previous.videoId} <span className="text-xs text-gray-500">({previous.status})</span></p>
+                                <p>{t('resource.after')}: {current.title || current.videoId} <span className="text-xs text-gray-500">({current.status})</span></p>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                        <section className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                          <h3 className="mb-2 font-semibold">{t('resource.unavailable')} ({diffQuery.data.payload.unavailable.length})</h3>
+                          <ul className="space-y-3">
+                            {diffQuery.data.payload.unavailable.map(({ saved, current }) => (
+                              <li key={current.id}>
+                                <p>{current.title || current.videoId} <span className="text-xs text-gray-500">({current.status})</span></p>
+                                {saved && <p className="text-xs text-gray-500">{t('resource.savedVersion')}: {saved.title || saved.videoId}</p>}
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
                       </div>
+                    )}
 
-                      <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
-                        <p className="mb-2 font-semibold">SHA-256</p>
-                        <p className="break-all">
-                          {t('resource.before')}:{' '}
-                          {diffQuery.data.payload.sha256ChangedFrom ?? '—'}
+                    {diffQuery.data.payload.$type === 'html_element' && (
+                      <>
+                        <p>
+                          {t('resource.textChanged')}{' '}
+                          <strong>{diffQuery.data.payload.textChanged ? t('resource.yes') : t('resource.no')}</strong>
                         </p>
-                        <p className="break-all">
-                          {t('resource.after')}:{' '}
-                          {diffQuery.data.payload.sha256ChangedTo ?? '—'}
-                        </p>
-                      </div>
-                    </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          {[
+                            { label: t('resource.before'), content: diffQuery.data.payload.previous },
+                            { label: t('resource.after'), content: diffQuery.data.payload.current },
+                          ].map(({ label, content }) => (
+                            <section key={label} className="min-w-0 space-y-3">
+                              <h3 className="font-semibold">{label}</h3>
+                              {content ? (
+                                <>
+                                  <HtmlElementValue title="textContent" value={content.textContent} />
+                                  <HtmlElementValue title="outerHTML" value={content.outerHtml} />
+                                </>
+                              ) : (
+                                <p className="text-gray-500">{t('resource.elementNotFound')}</p>
+                              )}
+                            </section>
+                          ))}
+                        </div>
+                      </>
+                    )}
 
                     <p className="break-all text-xs text-gray-500">
                       Observation: {diffQuery.data.observationId}
@@ -521,65 +741,119 @@ export default function TrackedResourcePage() {
                   </p>
                 )}
 
-                {snapshotQuery.data?.kind === 'json' && (
+                {snapshotQuery.data && (
                   <div className="space-y-3 text-sm text-gray-700 dark:text-gray-300">
-                    <p className="break-all">
-                      SHA-256: {snapshotQuery.data.data.sha256Sum}
-                    </p>
+                    {snapshotQuery.data.$type === 'file' && (
+                      <>
+                        <p className="break-all">SHA-256: {snapshotQuery.data.sha256Sum}</p>
+                        <p>{t('resource.size')}: {snapshotQuery.data.length.toLocaleString(dateLocale)} bytes</p>
+                        <p className="break-all">ETag: {snapshotQuery.data.etag ?? '—'}</p>
+                      </>
+                    )}
 
-                    <p>
-                      {t('resource.size')}:{' '}
-                      {snapshotQuery.data.data.length.toLocaleString(dateLocale)} bytes
-                    </p>
+                    {snapshotQuery.data.$type === 'youtube_playlist' && (
+                      <>
+                        <p>{t('resource.playlistVideos', { count: snapshotQuery.data.videos.length })}</p>
+                        <ul className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
+                          {snapshotQuery.data.videos.map((video) => {
+                            const videoUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`
 
-                    <p className="break-all">
-                      ETag: {snapshotQuery.data.data.etag ?? '—'}
-                    </p>
+                            return (
+                              <li
+                                key={video.id}
+                                className="rounded-lg border border-gray-200 p-3 dark:border-gray-700"
+                              >
+                                <div className="flex gap-3">
+                                  <a
+                                    href={videoUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="shrink-0"
+                                  >
+                                    {video.thumbnailUrl && (
+                                      <img
+                                        src={video.thumbnailUrl}
+                                        alt=""
+                                        className="h-16 w-28 rounded object-cover"
+                                      />
+                                    )}
+                                  </a>
+
+                                  <div className="min-w-0 flex-1">
+                                    <a
+                                      href={videoUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+                                    >
+                                      {video.title || video.videoId}
+                                    </a>
+
+                                    <p className="mt-1 break-all text-xs text-gray-500">
+                                      {video.videoId}
+                                    </p>
+
+                                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+                                      {video.videoOwnerChannelTitle && (
+                                        <span>
+                                          {t('resource.channel')}: {video.videoOwnerChannelTitle}
+                                        </span>
+                                      )}
+                                      {video.status && (
+                                        <span>
+                                          {t('resource.status')}: {video.status}
+                                        </span>
+                                      )}
+                                      {video.publishedAt && (
+                                        <span>
+                                          {t('resource.publishedAt')}: {new Date(video.publishedAt).toLocaleString(dateLocale)}
+                                        </span>
+                                      )}
+                                      {video.savedAt && (
+                                        <span>
+                                          {t('resource.savedAt')}: {new Date(video.savedAt).toLocaleString(dateLocale)}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {video.description && (
+                                  <p className="mt-2 whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-400">
+                                    {t('resource.description')}: {video.description}
+                                  </p>
+                                )}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </>
+                    )}
+
+                    {snapshotQuery.data.$type === 'html_element' && (
+                      snapshotQuery.data.found ? (
+                        <>
+                          <HtmlElementValue title={t('resource.elementTextContent')} value={snapshotQuery.data.textContent ?? ''} />
+                          <HtmlElementValue title={t('resource.elementInnerHtml')} value={snapshotQuery.data.innerHtml ?? ''} />
+                          <HtmlElementValue title={t('resource.elementOuterHtml')} value={snapshotQuery.data.outerHtml ?? ''} />
+                        </>
+                      ) : (
+                        <p>{t('resource.elementNotFound')}</p>
+                      )
+                    )}
 
                     <p>
                       {t('resource.observedAt')}:{' '}
                       {new Date(
-                        snapshotQuery.data.data.occuredAt,
+                        snapshotQuery.data.occuredAt,
                       ).toLocaleString(dateLocale)}
                     </p>
 
-                    <a
-                      href={snapshotQuery.data.data.presignedUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-block text-blue-600 hover:underline dark:text-blue-400"
-                    >
-                      {t('resource.openStoredFile')}
-                    </a>
-                  </div>
-                )}
-
-                {snapshotQuery.data?.kind === 'file' && (
-                  <div className="space-y-3 text-sm text-gray-700 dark:text-gray-300">
-                    <p>
-                      {t('resource.snapshotReturnedAsFile')}
-                    </p>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const snapshot = snapshotQuery.data
-
-                        if (!snapshot || snapshot.kind !== 'file') return
-
-                        const url = URL.createObjectURL(snapshot.blob)
-                        const link = document.createElement('a')
-
-                        link.href = url
-                        link.download = snapshot.filename
-                        link.click()
-
-                        URL.revokeObjectURL(url)
-                      }}
-                      className="rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
-                    >
-                      {t('resource.downloadSnapshot')}
-                    </button>
+                    {snapshotQuery.data.$type === 'file' && snapshotQuery.data.presignedUrl && (
+                      <a href={snapshotQuery.data.presignedUrl} target="_blank" rel="noreferrer" className="inline-block text-blue-600 hover:underline dark:text-blue-400">
+                        {t('resource.openStoredFile')}
+                      </a>
+                    )}
                   </div>
                 )}
               </>

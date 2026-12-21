@@ -109,7 +109,7 @@ func (o *Observer) Observe(ctx context.Context, res domain.Resource, prev *domai
 			Sha256Sum: sha256Sum,
 			Length:    length,
 		},
-		FileSnapshot: domain.FileSnapshotRecord{
+		FileSnapshot: &domain.FileSnapshotRecord{
 			Etag:      etagPtr,
 			Sha256Sum: sha256Sum,
 			Length:    length,
@@ -159,7 +159,7 @@ func unchanged(prev *domain.PreviousObservation) domain.ObservationToSave {
 			Sha256Sum: prev.File.Sha256Sum,
 			Length:    prev.File.Length,
 		},
-		FileSnapshot: *prev.File,
+		FileSnapshot: prev.File,
 		Changed:      false,
 	}
 }

@@ -68,6 +68,94 @@ public class TrackedResourcesEndpointsTests
     }
 
     [Fact]
+    public async Task CreateYoutubePlaylist_ReturnsCreatedAndCanBeRead()
+    {
+        var client = await CreateAuthorizedClientAsync("create-playlist@example.com");
+        CreateTrackedResourceRequest request = new CreateYoutubePlaylistTrackedResourceRequest
+        {
+            TemplateId = 2,
+            CronExpression = "0 12 * * *",
+            PlaylistUrl = "https://www.youtube.com/playlist?list=PL1234567890",
+        };
+
+        var response = await client.PostAsJsonAsync("api/v1/tracked-resources", request);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<CreateTrackedResourceResponse>();
+        Assert.NotNull(created);
+
+        var getResponse = await client.GetAsync($"api/v1/tracked-resources/{created!.Id}");
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+        var resource = await getResponse.Content.ReadFromJsonAsync<YoutubePlaylistGetTrackedResourceResponse>();
+        Assert.NotNull(resource);
+        Assert.Equal(2, resource!.TemplateId);
+        Assert.Equal("https://www.youtube.com/playlist?list=PL1234567890", resource.PlaylistUrl);
+        Assert.Null(resource.PlaylistName);
+        Assert.Empty(resource.UnavailableVideos);
+    }
+
+    [Fact]
+    public async Task CreateYoutubePlaylist_WithFileTemplate_ReturnsBadRequest()
+    {
+        var client = await CreateAuthorizedClientAsync("create-playlist-wrong-template@example.com");
+        CreateTrackedResourceRequest request = new CreateYoutubePlaylistTrackedResourceRequest
+        {
+            TemplateId = 1,
+            CronExpression = "0 12 * * *",
+            PlaylistUrl = "https://www.youtube.com/playlist?list=PL1234567890",
+        };
+
+        var response = await client.PostAsJsonAsync("api/v1/tracked-resources", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateHtmlElement_ReturnsCreatedAndCanBeRead()
+    {
+        var client = await CreateAuthorizedClientAsync("create-html-element@example.com");
+        CreateTrackedResourceRequest request = new CreateHtmlElementTrackedResourceRequest
+        {
+            TemplateId = 3,
+            CronExpression = "0 0 1 * *",
+            PageUrl = "https://example.com/",
+            XPath = "//h1",
+        };
+
+        var response = await client.PostAsJsonAsync("api/v1/tracked-resources", request);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<CreateTrackedResourceResponse>();
+        Assert.NotNull(created);
+
+        var resource = await client.GetFromJsonAsync<HtmlElementGetTrackedResourceResponse>(
+            $"api/v1/tracked-resources/{created!.Id}");
+        Assert.NotNull(resource);
+        Assert.Equal(3, resource!.TemplateId);
+        Assert.Equal("https://example.com/", resource.PageUrl);
+        Assert.Equal("//h1", resource.XPath);
+        // Первое наблюдение не ждёт срока по расписанию.
+        Assert.True(resource.NextRunAt <= DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public async Task CreateHtmlElement_WithFileTemplate_ReturnsBadRequest()
+    {
+        var client = await CreateAuthorizedClientAsync("create-html-element-wrong-template@example.com");
+        CreateTrackedResourceRequest request = new CreateHtmlElementTrackedResourceRequest
+        {
+            TemplateId = 1,
+            CronExpression = "0 12 * * *",
+            PageUrl = "https://example.com/",
+            XPath = "//h1",
+        };
+
+        var response = await client.PostAsJsonAsync("api/v1/tracked-resources", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Create_TemplateNotFound_ReturnsNotFound()
     {
         var client = await CreateAuthorizedClientAsync("create-missing-template@example.com");

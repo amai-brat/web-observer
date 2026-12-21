@@ -28,6 +28,26 @@ public static class TrackedResourceMapper
                 SaveToStorage = file.SaveToStorage,
                 FileUrl = file.FileUrl,
             },
+            CreateYoutubePlaylistTrackedResourceRequest playlist => new YoutubePlaylistTrackedResource
+            {
+                UserId = currentUser.Id,
+                TemplateId = template.Id,
+                CronExpression = playlist.CronExpression,
+                NextRunAt = CronSchedule.GetNextOccurrence(playlist.CronExpression, DateTimeOffset.UtcNow),
+                SaveToStorage = null,
+                PlaylistUrl = playlist.PlaylistUrl,
+            },
+            CreateHtmlElementTrackedResourceRequest element => new HtmlElementTrackedResource
+            {
+                UserId = currentUser.Id,
+                TemplateId = template.Id,
+                CronExpression = element.CronExpression,
+                // Первое наблюдение выполняется сразу, чтобы ошибка в XPath обнаружилась до срока по расписанию.
+                NextRunAt = DateTimeOffset.UtcNow,
+                SaveToStorage = null,
+                PageUrl = element.PageUrl,
+                XPath = element.XPath,
+            },
             _ => throw new NotSupportedException($"Тип запроса '{request.GetType().Name}' не поддерживается."),
         };
 }

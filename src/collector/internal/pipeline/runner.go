@@ -9,14 +9,18 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
+
 	"webobserver/collector/internal/config"
 	"webobserver/collector/internal/domain"
 	"webobserver/collector/internal/fetch"
+	"webobserver/collector/internal/notifications"
 	"webobserver/collector/internal/observer"
 	"webobserver/collector/internal/ratelimit"
 	"webobserver/collector/internal/schedule"
 	"webobserver/collector/internal/storage"
 	"webobserver/collector/internal/store"
+	"webobserver/collector/internal/trigger"
 )
 
 // Runner claims due resources with backpressure and processes them in a bounded worker pool.
@@ -24,6 +28,8 @@ type Runner struct {
 	cfg        config.Config
 	store      *store.Store
 	registry   *observer.Registry
+	triggers   *trigger.Registry
+	publisher  notifications.Publisher
 	limiter    *ratelimit.Registry
 	storage    storage.Storage
 	log        *slog.Logger
@@ -39,6 +45,8 @@ func New(
 	cfg config.Config,
 	st *store.Store,
 	registry *observer.Registry,
+	triggers *trigger.Registry,
+	publisher notifications.Publisher,
 	limiter *ratelimit.Registry,
 	objectStorage storage.Storage,
 	log *slog.Logger,
@@ -47,6 +55,8 @@ func New(
 		cfg:        cfg,
 		store:      st,
 		registry:   registry,
+		triggers:   triggers,
+		publisher:  publisher,
 		limiter:    limiter,
 		storage:    objectStorage,
 		log:        log,
@@ -64,6 +74,8 @@ func (r *Runner) Run(ctx context.Context) error {
 		"workers", r.cfg.Workers,
 		"claim_batch", r.cfg.ClaimBatch,
 		"observers", r.registry.Names(),
+		"triggers", r.triggers.Names(),
+		"notifications_enabled", r.publisher != nil,
 	)
 
 	workCtx, cancelWork := context.WithCancel(context.Background())
@@ -194,7 +206,7 @@ func (r *Runner) process(parent context.Context, resource domain.Resource) {
 		return
 	}
 
-	prev, err := r.store.PreviousObservation(taskCtx, resource.ID)
+	prev, err := r.store.PreviousObservation(taskCtx, resource)
 	if err != nil {
 		r.fail(resource, err, log)
 		return
@@ -255,10 +267,86 @@ func (r *Runner) process(parent context.Context, resource domain.Resource) {
 		return
 	}
 
-	log.Info("observation stored",
+	attrs := []any{
 		"changed", result.Changed,
-		"length", result.FileSnapshot.Length,
 		"next_run_at", next,
+	}
+	if result.FileSnapshot != nil {
+		attrs = append(attrs, "length", result.FileSnapshot.Length)
+	}
+	if result.Playlist != nil {
+		attrs = append(attrs,
+			"videos", len(result.Playlist.Videos),
+			"unavailable", len(result.Playlist.Unavailable),
+		)
+	}
+	if result.HTMLElement != nil {
+		attrs = append(attrs, "found", result.HTMLElement.Content != nil)
+	}
+	log.Info("observation stored", attrs...)
+
+	if event, fired := r.triggers.Evaluate(resource.Trigger, resource, prev, result); fired {
+		r.publishNotification(resource, result, event, log)
+	}
+}
+
+func (r *Runner) publishNotification(
+	resource domain.Resource,
+	observation domain.ObservationToSave,
+	event trigger.Event,
+	log *slog.Logger,
+) {
+	if r.publisher == nil {
+		log.Debug("notification trigger fired but notifications are disabled",
+			"trigger", resource.Trigger)
+		return
+	}
+	if resource.UserEmail == "" {
+		log.Warn("notification trigger fired but user email is empty",
+			"trigger", resource.Trigger,
+			"user_id", resource.UserID)
+		return
+	}
+
+	details := make([]notifications.Detail, 0, len(event.Details))
+	for _, detail := range event.Details {
+		details = append(details, notifications.Detail{
+			Label: detail.Label,
+			Value: detail.Value,
+		})
+	}
+
+	message := notifications.Message{
+		EventID:            uuid.NewString(),
+		OccurredAt:         observation.OccurredAt,
+		TrackedResourceID:  resource.ID,
+		UserID:             resource.UserID,
+		TemplateID:         resource.TemplateID,
+		TemplateName:       resource.TemplateName,
+		Trigger:            resource.Trigger,
+		TriggerDescription: resource.TriggerDescription,
+		ResourceURL:        resource.TargetURL(),
+		RecipientEmail:     resource.UserEmail,
+		ObservationID:      observation.ID,
+		Summary:            event.Summary,
+		Details:            details,
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), r.cfg.SaveTimeout)
+	defer cancel()
+	if err := r.publisher.Publish(ctx, message); err != nil {
+		log.Error("publish notification",
+			"error", err,
+			"trigger", resource.Trigger,
+			"event_id", message.EventID,
+		)
+		return
+	}
+
+	log.Info("notification published",
+		"trigger", resource.Trigger,
+		"event_id", message.EventID,
+		"recipient", resource.UserEmail,
 	)
 }
 
@@ -372,7 +460,8 @@ func (r *Runner) heartbeat(ctx context.Context, resourceID string, cancel contex
 }
 
 func (r *Runner) discardStoredObject(result domain.ObservationToSave) {
-	if !result.StoredNewObject || result.FileSnapshot.ObjectKey == nil || r.storage == nil {
+	if !result.StoredNewObject || result.FileSnapshot == nil ||
+		result.FileSnapshot.ObjectKey == nil || r.storage == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

@@ -22,6 +22,15 @@ type S3Config struct {
 	ForcePathStyle bool
 }
 
+// RabbitMQConfig contains the notification queue settings.
+type RabbitMQConfig struct {
+	Enabled    bool
+	URL        string
+	Exchange   string
+	Queue      string
+	RoutingKey string
+}
+
 // Config contains all runtime settings of the collector.
 type Config struct {
 	DatabaseURL  string
@@ -36,9 +45,12 @@ type Config struct {
 	ShutdownTimeout    time.Duration
 
 	MaxBodyBytes int64
+	MaxHTMLBytes int64
 	MaxRedirects int
 	UserAgent    string
 	MaxJitter    time.Duration
+
+	AllowPrivateAddresses bool
 
 	BackoffBase time.Duration
 	BackoffMax  time.Duration
@@ -48,8 +60,11 @@ type Config struct {
 	PerHostConcurrency int
 	MaxLimiterDelay    time.Duration
 
-	S3       S3Config
-	LogLevel slog.Level
+	YouTubeAPIKey string
+
+	Notifications RabbitMQConfig
+	S3            S3Config
+	LogLevel      slog.Level
 }
 
 // Load reads configuration from the environment, applying safe defaults.
@@ -69,9 +84,12 @@ func Load() (Config, error) {
 		ShutdownTimeout:    envDuration("COLLECTOR_SHUTDOWN_TIMEOUT", 30*time.Second),
 
 		MaxBodyBytes: envInt64("COLLECTOR_MAX_BODY_BYTES", 512<<20),
+		MaxHTMLBytes: envInt64("COLLECTOR_MAX_HTML_BYTES", 10<<20),
 		MaxRedirects: envInt("COLLECTOR_MAX_REDIRECTS", 5),
 		UserAgent:    envString("COLLECTOR_USER_AGENT", "WebObserver-Collector/1.0"),
 		MaxJitter:    envDuration("COLLECTOR_MAX_JITTER", 15*time.Second),
+
+		AllowPrivateAddresses: envBool("COLLECTOR_ALLOW_PRIVATE_ADDRESSES", false),
 
 		BackoffBase: envDuration("COLLECTOR_BACKOFF_BASE", 30*time.Second),
 		BackoffMax:  envDuration("COLLECTOR_BACKOFF_MAX", time.Hour),
@@ -80,6 +98,16 @@ func Load() (Config, error) {
 		PerHostBurst:       envInt("COLLECTOR_PER_HOST_BURST", 2),
 		PerHostConcurrency: envInt("COLLECTOR_PER_HOST_CONCURRENCY", 2),
 		MaxLimiterDelay:    envDuration("COLLECTOR_MAX_LIMITER_DELAY", 2*time.Second),
+
+		YouTubeAPIKey: envString("COLLECTOR_YOUTUBE_API_KEY", envString("YOUTUBE_API_KEY", "")),
+
+		Notifications: RabbitMQConfig{
+			Enabled:    envBool("COLLECTOR_NOTIFICATIONS_ENABLED", true),
+			URL:        envString("COLLECTOR_RABBITMQ_URL", "amqp://webobserver:webobserver@localhost:5672/"),
+			Exchange:   envString("COLLECTOR_RABBITMQ_EXCHANGE", "web-observer.notifications"),
+			Queue:      envString("COLLECTOR_RABBITMQ_QUEUE", "web-observer.notifications.email"),
+			RoutingKey: envString("COLLECTOR_RABBITMQ_ROUTING_KEY", "email"),
+		},
 
 		S3: S3Config{
 			Endpoint:       envString("S3_ENDPOINT", "http://localhost:9000"),
@@ -114,6 +142,16 @@ func Load() (Config, error) {
 	}
 	if cfg.MaxBodyBytes < 1 {
 		return Config{}, fmt.Errorf("COLLECTOR_MAX_BODY_BYTES must be positive")
+	}
+	if cfg.Notifications.Enabled {
+		if strings.TrimSpace(cfg.Notifications.URL) == "" {
+			return Config{}, fmt.Errorf("COLLECTOR_RABBITMQ_URL must not be empty")
+		}
+		if strings.TrimSpace(cfg.Notifications.Exchange) == "" ||
+			strings.TrimSpace(cfg.Notifications.Queue) == "" ||
+			strings.TrimSpace(cfg.Notifications.RoutingKey) == "" {
+			return Config{}, fmt.Errorf("COLLECTOR_RABBITMQ_EXCHANGE, COLLECTOR_RABBITMQ_QUEUE and COLLECTOR_RABBITMQ_ROUTING_KEY must not be empty")
+		}
 	}
 
 	return cfg, nil

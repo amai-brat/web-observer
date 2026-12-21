@@ -57,12 +57,20 @@ public class CreateTrackedResourceEndpoint : EndpointBase
                 detail: $"Шаблон с идентификатором {request.TemplateId} не существует.");
         }
 
-        if (request is CreateFileTrackedResourceRequest && template.Discriminator != "file")
+        var expectedDiscriminator = request switch
+        {
+            CreateFileTrackedResourceRequest => "file",
+            CreateYoutubePlaylistTrackedResourceRequest => "youtube_playlist",
+            CreateHtmlElementTrackedResourceRequest => "html_element",
+            _ => null,
+        };
+
+        if (expectedDiscriminator is not null && template.Discriminator != expectedDiscriminator)
         {
             return TypedResults.Problem(
                 statusCode: StatusCodes.Status400BadRequest,
                 title: "Несоответствие типа ресурса и шаблона.",
-                detail: $"Шаблон {template.Id} не предназначен для отслеживания файлов.");
+                detail: $"Шаблон {template.Id} не предназначен для выбранного типа ресурса.");
         }
 
         var resource = request.ToTrackedResource(currentUser, template); 

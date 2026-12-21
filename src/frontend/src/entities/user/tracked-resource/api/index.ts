@@ -1,12 +1,15 @@
-﻿
 import { api } from '../../../../shared/api/axios'
+
+export type ResourceDiscriminator = 'file' | 'youtube_playlist' | 'html_element'
 
 export interface Template {
   id: number
   name: string
   description: string
   supportsStorage: boolean
-  discriminator: string
+  discriminator: ResourceDiscriminator
+  trigger: string
+  triggerDescription: string
 }
 
 export interface TemplatesResponse {
@@ -23,10 +26,51 @@ export interface TrackedResource {
   lastObservationAt: string | null
 }
 
-export interface FileTrackedResourceDetails extends TrackedResource {
-  saveToStorage: boolean
+export interface TrackedResourceDetailsBase extends TrackedResource {
+  nextRunAt: string | null
+  saveToStorage: boolean | null
+}
+
+export interface FileTrackedResourceDetails extends TrackedResourceDetailsBase {
+  $type: 'file'
   fileUrl: string
 }
+
+export interface VideoState {
+  id: string
+  savedAt: string
+  videoId: string
+  title: string
+  description: string
+  thumbnailUrl: string
+  publishedAt: string | null
+  videoOwnerChannelTitle: string | null
+  status: string
+}
+
+export interface PlaylistUnavailableVideo {
+  videoId: string
+  savedVideoState: VideoState | null
+  currentVideoState: VideoState
+}
+
+export interface YoutubePlaylistTrackedResourceDetails extends TrackedResourceDetailsBase {
+  $type: 'youtube_playlist'
+  playlistUrl: string
+  playlistName: string | null
+  unavailableVideos: PlaylistUnavailableVideo[]
+}
+
+export interface HtmlElementTrackedResourceDetails extends TrackedResourceDetailsBase {
+  $type: 'html_element'
+  pageUrl: string
+  xPath: string
+}
+
+export type TrackedResourceDetails =
+  | FileTrackedResourceDetails
+  | YoutubePlaylistTrackedResourceDetails
+  | HtmlElementTrackedResourceDetails
 
 export interface TrackedResourcesResponse {
   items: TrackedResource[]
@@ -42,6 +86,27 @@ export interface CreateFileTrackedResourceRequest {
   saveToStorage?: boolean | null
   fileUrl: string
 }
+
+export interface CreateYoutubePlaylistTrackedResourceRequest {
+  $type: 'youtube_playlist'
+  templateId: number
+  cronExpression: string
+  saveToStorage?: boolean | null
+  playlistUrl: string
+}
+
+export interface CreateHtmlElementTrackedResourceRequest {
+  $type: 'html_element'
+  templateId: number
+  cronExpression: string
+  pageUrl: string
+  xPath: string
+}
+
+export type CreateTrackedResourceRequest =
+  | CreateFileTrackedResourceRequest
+  | CreateYoutubePlaylistTrackedResourceRequest
+  | CreateHtmlElementTrackedResourceRequest
 
 export interface CreateTrackedResourceResponse {
   id: string
@@ -65,15 +130,15 @@ export const getTrackedResources = async (
 
 export const getTrackedResource = async (
   id: string,
-): Promise<FileTrackedResourceDetails> => {
-  const { data } = await api.get<FileTrackedResourceDetails>(
+): Promise<TrackedResourceDetails> => {
+  const { data } = await api.get<TrackedResourceDetails>(
     `/api/v1/tracked-resources/${id}`,
   )
   return data
 }
 
 export const createTrackedResource = async (
-  request: CreateFileTrackedResourceRequest,
+  request: CreateTrackedResourceRequest,
 ): Promise<CreateTrackedResourceResponse> => {
   const { data } = await api.post<CreateTrackedResourceResponse>(
     '/api/v1/tracked-resources',
@@ -101,16 +166,52 @@ export interface FileSnapshotSummary {
   length: number
 }
 
+export interface PlaylistSnapshotSummary {
+  $type: 'youtube_playlist'
+  videoCount: number
+  unavailableVideoCount: number
+}
+
+export interface HtmlElementSnapshotSummary {
+  $type: 'html_element'
+  found: boolean
+  textPreview: string | null
+}
+
+export type SnapshotSummary =
+  | FileSnapshotSummary
+  | PlaylistSnapshotSummary
+  | HtmlElementSnapshotSummary
+
 export interface FileDiffSummary {
   $type: 'file'
   contentChanged: boolean
 }
 
+export interface PlaylistDiffSummary {
+  $type: 'youtube_playlist'
+  added: number
+  removed: number
+  changed: number
+  unavailable: number
+}
+
+export interface HtmlElementDiffSummary {
+  $type: 'html_element'
+  textChanged: boolean
+  foundChanged: boolean
+}
+
+export type DiffSummary =
+  | FileDiffSummary
+  | PlaylistDiffSummary
+  | HtmlElementDiffSummary
+
 export interface ObservationListItem {
   id: string
   occuredAt: string
-  snapshotSummary: FileSnapshotSummary
-  diffSummary: FileDiffSummary | null
+  snapshotSummary: SnapshotSummary
+  diffSummary: DiffSummary | null
 }
 
 export interface ObservationsResponse {
@@ -142,10 +243,46 @@ export interface FileDiffPayload {
   sha256ChangedTo: string | null
 }
 
+export interface PlaylistChangedVideo {
+  previous: VideoState
+  current: VideoState
+}
+
+export interface PlaylistUnavailableChange {
+  saved: VideoState | null
+  current: VideoState
+}
+
+export interface PlaylistDiffPayload {
+  $type: 'youtube_playlist'
+  added: VideoState[]
+  removed: VideoState[]
+  changed: PlaylistChangedVideo[]
+  unavailable: PlaylistUnavailableChange[]
+}
+
+export interface HtmlElementContent {
+  innerHtml: string
+  outerHtml: string
+  textContent: string
+}
+
+export interface HtmlElementDiffPayload {
+  $type: 'html_element'
+  textChanged: boolean
+  previous: HtmlElementContent | null
+  current: HtmlElementContent | null
+}
+
+export type DiffPayload =
+  | FileDiffPayload
+  | PlaylistDiffPayload
+  | HtmlElementDiffPayload
+
 export interface GetDiffResponse {
   observationId: string
   firstObservationId: string
-  payload: FileDiffPayload
+  payload: DiffPayload
 }
 
 export interface FileSnapshotResponse {
@@ -158,9 +295,27 @@ export interface FileSnapshotResponse {
   occuredAt: string
 }
 
-export type SnapshotResult =
-  | { kind: 'json'; data: FileSnapshotResponse }
-  | { kind: 'file'; blob: Blob; filename: string }
+export interface PlaylistSnapshotResponse {
+  $type: 'youtube_playlist'
+  videos: VideoState[]
+  observationId: string
+  occuredAt: string
+}
+
+export interface HtmlElementSnapshotResponse {
+  $type: 'html_element'
+  found: boolean
+  innerHtml: string | null
+  outerHtml: string | null
+  textContent: string | null
+  observationId: string
+  occuredAt: string
+}
+
+export type SnapshotJsonResponse =
+  | FileSnapshotResponse
+  | PlaylistSnapshotResponse
+  | HtmlElementSnapshotResponse
 
 export const getDiff = async (
   id: string,
@@ -169,29 +324,30 @@ export const getDiff = async (
   const { data } = await api.get<GetDiffResponse>(
     `/api/v1/tracked-resources/${id}/observations/${observationId}/diff`,
   )
+
+  if (data.payload.$type === 'youtube_playlist') {
+    // The backend serializes empty slices as null.
+    return {
+      ...data,
+      payload: {
+        ...data.payload,
+        added: data.payload.added ?? [],
+        removed: data.payload.removed ?? [],
+        changed: data.payload.changed ?? [],
+        unavailable: data.payload.unavailable ?? [],
+      },
+    }
+  }
+
   return data
 }
 
 export const getSnapshot = async (
   id: string,
   observationId: string,
-): Promise<SnapshotResult> => {
-  const response = await api.get<Blob>(
+): Promise<SnapshotJsonResponse> => {
+  const { data } = await api.get<SnapshotJsonResponse>(
     `/api/v1/tracked-resources/${id}/observations/${observationId}/snapshot`,
-    { responseType: 'blob' },
   )
-
-  const contentType = String(response.headers['content-type'] ?? '')
-  if (contentType.includes('application/json')) {
-    const data = JSON.parse(await response.data.text()) as FileSnapshotResponse
-    return { kind: 'json', data }
-  }
-
-  const disposition = response.headers['content-disposition'] ?? ''
-  const filenameMatch = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i)
-  const filename = filenameMatch?.[1]
-    ? decodeURIComponent(filenameMatch[1].replace(/"$/, ''))
-    : 'snapshot'
-
-  return { kind: 'file', blob: response.data, filename }
+  return data
 }

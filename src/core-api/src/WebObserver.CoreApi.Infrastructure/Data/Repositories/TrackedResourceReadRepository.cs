@@ -14,6 +14,10 @@ public class TrackedResourceReadRepository(ReadDbContext dbContext) : ITrackedRe
         await dbContext.TrackedResources
             .AsNoTracking()
             .Include(r => r.Template)
+            .Include(r => ((YoutubePlaylistTrackedResource)r).UnavailableVideos)
+                .ThenInclude(v => v.SavedVideoState)
+            .Include(r => ((YoutubePlaylistTrackedResource)r).UnavailableVideos)
+                .ThenInclude(v => v.CurrentVideoState)
             .FirstOrDefaultAsync(r => r.Id == id && r.UserId == userId && !r.IsDeleted, cancellationToken);
 
     /// <inheritdoc />

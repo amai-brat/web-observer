@@ -1,0 +1,23 @@
+{
+	admin off
+}
+
+{$APP_HOST:localhost} {
+	encode zstd gzip
+	root * /srv
+
+	@api path /api/*
+	handle @api {
+		reverse_proxy core-api:8080
+	}
+
+	@s3 path /{$S3_BUCKET:web-observer} /{$S3_BUCKET:web-observer}/*
+	handle @s3 {
+		reverse_proxy rustfs:9000
+	}
+
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}

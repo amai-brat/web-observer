@@ -28,6 +28,44 @@ public static class TrackedResourceMapper
                 SaveToStorage = file.SaveToStorage,
                 FileUrl = file.FileUrl,
             },
+            YoutubePlaylistTrackedResource playlist => new YoutubePlaylistGetTrackedResourceResponse
+            {
+                Id = playlist.Id,
+                TemplateId = playlist.TemplateId,
+                CronExpression = playlist.CronExpression,
+                StartedAt = playlist.StartedAt,
+                EndedAt = playlist.EndedAt,
+                LastChangeAt = playlist.LastChangeAt,
+                LastObservationAt = playlist.LastObservationAt,
+                NextRunAt = playlist.NextRunAt,
+                SaveToStorage = playlist.SaveToStorage,
+                PlaylistUrl = playlist.PlaylistUrl,
+                PlaylistName = playlist.PlaylistName,
+                UnavailableVideos = playlist.UnavailableVideos
+                    .OrderBy(v => v.VideoId, StringComparer.Ordinal)
+                    .Select(v => new PlaylistUnavailableVideoResponse
+                    {
+                        VideoId = v.VideoId,
+                        SavedVideoState = v.SavedVideoState,
+                        CurrentVideoState = v.CurrentVideoState
+                            ?? throw new InvalidOperationException("Текущее состояние недоступного ролика не загружено."),
+                    })
+                    .ToList(),
+            },
+            HtmlElementTrackedResource element => new HtmlElementGetTrackedResourceResponse
+            {
+                Id = element.Id,
+                TemplateId = element.TemplateId,
+                CronExpression = element.CronExpression,
+                StartedAt = element.StartedAt,
+                EndedAt = element.EndedAt,
+                LastChangeAt = element.LastChangeAt,
+                LastObservationAt = element.LastObservationAt,
+                NextRunAt = element.NextRunAt,
+                SaveToStorage = element.SaveToStorage,
+                PageUrl = element.PageUrl,
+                XPath = element.XPath,
+            },
             _ => throw new NotSupportedException($"Тип ресурса '{resource.GetType().Name}' не поддерживается."),
         };
 }
