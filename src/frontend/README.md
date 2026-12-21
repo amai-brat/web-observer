@@ -1,75 +1,59 @@
-# React + TypeScript + Vite
+**English** | [Русский](README.ru.md)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+# WebObserver Frontend
 
-Currently, two official plugins are available:
+The WebObserver UI: React 19, TypeScript, Vite, Tailwind CSS. Server data is
+loaded with TanStack Query and axios, client state (auth, language, theme) is
+kept in zustand, translations use i18next.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Structure
 
-## React Compiler
+The code in `src` is split into layers:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Folder | Contents |
+|---|---|
+| `app` | router, providers (react-query, theme), shared layout |
+| `pages` | pages: `main`, `signin`, `signup`, `home` (resource list), `tracked-resource` (resource page) |
+| `widgets` | site header |
+| `features` | sign in and sign up: requests and token store |
+| `entities` | requests and types for resources, observations and templates |
+| `shared` | axios client, settings, translations (`shared/i18n/index.ts`) |
 
-## Expanding the ESLint configuration
+Routes: `/`, `/signin`, `/signup`, `/home`, `/tracked-resource/:id`.
+`/home` and `/tracked-resource/:id` require signing in.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Running
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+You need Node.js 24 and pnpm.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+pnpm install
+pnpm dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The dev server runs at `http://localhost:5173`. The API address comes from
+`VITE_API_BASE_URL`, by default `http://localhost:5170` (`core-api` started
+with `dotnet run`).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+`core-api` has no CORS setup at the moment, so the browser blocks requests from
+`localhost:5173` to another origin. For now it is easier to check the frontend
+through the shared compose file, where Caddy serves it from the same origin as
+the API:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+docker compose -f deploy/compose.yaml up --build
 ```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | dev server with hot reload |
+| `pnpm build` | type check and build into `dist` |
+| `pnpm lint` | ESLint |
+| `pnpm preview` | preview the production build |
+
+In Docker the frontend is built into the Caddy image, see
+[`deploy/Caddy.Dockerfile`](../../deploy/Caddy.Dockerfile). An empty
+`VITE_API_BASE_URL` at build time means requests go to the same origin the site
+is opened from.

@@ -1,3 +1,5 @@
+**English** | [Русский](README.ru.md)
+
 # WebObserver load tests
 
 Isolated load-testing stack for two questions:
